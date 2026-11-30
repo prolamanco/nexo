@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="icon" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="styles.css?v=3.4">
+<link rel="stylesheet" href="styles.css?v=3.5">
 </head>
 <body>
 <div id="toast"></div>
@@ -229,17 +229,34 @@
     <div class="stats" id="stats"></div>
     <div class="search-bar-row" id="searchRow">
       <input type="search" id="q" placeholder="🔍 Buscar expediente o formulario">
+      <button type="button" id="btnAsisFilter" class="btn-filter-toggle" aria-label="Ordenar y filtrar" title="Ordenar y filtrar" aria-expanded="false">
+        <span data-ic="filter"></span>
+      </button>
       <button type="button" id="btnViewMode" class="btn-view-mode" aria-label="Cambiar vista" title="Cambiar modo de vista">
         <span class="view-ico-grid" data-ic="grid"></span>
         <span class="view-ico-list" data-ic="list"></span>
       </button>
     </div>
+    <div class="filter-bar" id="asisFilterBar" hidden></div>
     <div class="tabs2" id="hsTabs" hidden><button type="button" data-hs="exp" class="on">Expedientes</button><button type="button" data-hs="al">Alertas</button></div>
     <div id="list"></div><div id="asAlerts" hidden></div>
   </section>
   <section id="vHist" hidden>
     <div class="card hero"><h2>Historial</h2><p>Consulta las alertas corregidas y los reportes que has enviado.</p></div>
     <div class="tabs2"><button type="button" data-hm="alertas" class="on">Alertas corregidas</button><button type="button" data-hm="reportes">Reportes enviados</button></div>
+    <div id="draHistBar">
+      <div class="search-bar-row">
+        <input type="search" id="qDraHist" placeholder="🔍 Buscar expediente, formulario o persona">
+        <button type="button" id="btnDraHistFilter" class="btn-filter-toggle" aria-label="Ordenar y filtrar" title="Ordenar y filtrar" aria-expanded="false">
+          <span data-ic="filter"></span>
+        </button>
+        <button type="button" id="btnDraHistViewMode" class="btn-view-mode" aria-label="Cambiar vista" title="Cambiar modo de vista">
+          <span class="view-ico-grid" data-ic="grid"></span>
+          <span class="view-ico-list" data-ic="list"></span>
+        </button>
+      </div>
+      <div class="filter-bar" id="draHistFilterBar" hidden></div>
+    </div>
     <div id="histAlerts"></div><div id="recent" hidden></div>
   </section>
   <section id="vAvance" hidden>
@@ -260,7 +277,21 @@
       <button class="btn" id="sendAlert" type="submit">Enviar alerta</button>
       <button class="ghost" id="cancelAlert" type="button">Cancelar</button>
     </form>
-    <h3 id="alT" style="margin:18px 0 10px">Historial de alertas</h3><div id="alertsList"></div>
+    <h3 id="alT" style="margin:18px 0 10px">Historial de alertas</h3>
+    <div id="draAlBar" hidden>
+      <div class="search-bar-row">
+        <input type="search" id="qDraAl" placeholder="🔍 Buscar expediente, formulario o asistente">
+        <button type="button" id="btnDraAlFilter" class="btn-filter-toggle" aria-label="Ordenar y filtrar" title="Ordenar y filtrar" aria-expanded="false">
+          <span data-ic="filter"></span>
+        </button>
+        <button type="button" id="btnDraAlViewMode" class="btn-view-mode" aria-label="Cambiar vista" title="Cambiar modo de vista">
+          <span class="view-ico-grid" data-ic="grid"></span>
+          <span class="view-ico-list" data-ic="list"></span>
+        </button>
+      </div>
+      <div class="filter-bar" id="draAlFilterBar" hidden></div>
+    </div>
+    <div id="alertsList"></div>
   </section>
   <section id="vCalDra" hidden></section>
     </div><!-- /.desk-main-stage -->
@@ -372,8 +403,8 @@
 <button type="button" id="fabDra" aria-label="Nuevo reporte" title="Registrar reporte"><span data-ic="plus"></span></button>
 </div>
 <div id="printArea"></div>
-<script src="app.js?v=3.4"></script>
+<script src="app.js?v=3.5"></script>
 <script src="forms.js?v=2.4"></script>
-<script src="settings.js?v=3.4"></script>
+<script src="settings.js?v=3.5"></script>
 </body>
 </html>

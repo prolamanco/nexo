@@ -10,7 +10,12 @@ const G=[["1ª visita",["Cuestionario #1 (1visita)","Antropometría y bioimpedan
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let role=localStorage.getItem("ms_role"),DB=[],ALERTS=[],ALERT_PREFS={enabled:false,email:""},tab="alertas",draTab="reportes",loaded=false,sig="",sigRecent="",sigAlert="",sigAvDra="",sigCalDra="",timer=null;
-let lastDeskSig="",asisViewMode=localStorage.getItem("ms_asis_view_mode")||"list",asisCarouselList=[],asisAlertList=[],asisCarouselIdx=0,isCarouselOpen=false,asisCarouselKind="exp";
+let lastDeskSig="",asisViewMode=localStorage.getItem("ms_asis_view_mode")||"list",asisCarouselList=[],asisAlertList=[],draReportList=[],asisCarouselIdx=0,isCarouselOpen=false,asisCarouselKind="exp";
+let FILTER_STATE={
+  asis:{open:false,sort:"date-desc",exp:"",dateRange:"",dateExact:"",status:"",author:""},
+  draAl:{open:false,sort:"date-desc",exp:"",dateRange:"",dateExact:"",status:"",author:""},
+  draHist:{open:false,sort:"date-desc",exp:"",dateRange:"",dateExact:"",status:"",author:""}
+};
 let TOK=localStorage.getItem("ms_tok")||"",ME=null;try{ME=JSON.parse(localStorage.getItem("ms_me")||"null")}catch(e){}
 
 function toast(m,t){const d=document.createElement("div");if(t==="err")d.className="err";d.textContent=m;$("#toast").appendChild(d);setTimeout(()=>d.remove(),4000)}
@@ -24,7 +29,7 @@ sheet:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 9h16M4 15h16
 sliders:'<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
 down:'<path d="M12 3v12M7 11l5 5 5-5M5 21h14"/>',swap:'<path d="M17 3l4 4-4 4M21 7H8M7 21l-4-4 4-4M3 17h13"/>',
 out:'<path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/>',
-cal:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',check:'<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',chev:'<path d="M6 9l6 6 6-6"/>',plus:'<path d="M12 5v14M5 12h14"/>',flag:'<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',chart:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',palette:'<circle cx="12" cy="12" r="9"/><circle cx="8.5" cy="10" r="1"/><circle cx="12" cy="7.5" r="1"/><circle cx="15.5" cy="10" r="1"/>',grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',list:'<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="4" cy="6" r="1.5"/><circle cx="4" cy="12" r="1.5"/><circle cx="4" cy="18" r="1.5"/>',refresh:'<path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/>',wrench:'<path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/>'};
+cal:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',check:'<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',chev:'<path d="M6 9l6 6 6-6"/>',plus:'<path d="M12 5v14M5 12h14"/>',flag:'<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',chart:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',palette:'<circle cx="12" cy="12" r="9"/><circle cx="8.5" cy="10" r="1"/><circle cx="12" cy="7.5" r="1"/><circle cx="15.5" cy="10" r="1"/>',filter:'<polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>',grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',list:'<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="4" cy="6" r="1.5"/><circle cx="4" cy="12" r="1.5"/><circle cx="4" cy="18" r="1.5"/>',refresh:'<path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/>',wrench:'<path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/>'};
 function ic(n){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+IC[n]+'</svg>'}
 
 // ---- Efecto onda (ripple) al tocar cualquier botón interactivo ----
@@ -51,8 +56,9 @@ $("#bInst").onclick=async()=>{if(!dp)return;dp.prompt();await dp.userChoice;dp=n
 if(/iphone|ipad|ipod/i.test(navigator.userAgent)&&!(matchMedia("(display-mode: standalone)").matches||navigator.standalone)&&!localStorage.getItem("ms_ios"))$("#iosTip").hidden=false;
 $("#iosX").onclick=()=>{$("#iosTip").hidden=true;localStorage.setItem("ms_ios","1")};
 // ---- Versionado, Actualizaciones (PWA) y Modo Mantenimiento ----
-const APP_VERSION = "3.4";
+const APP_VERSION = "3.5";
 const CHANGELOG_FALLBACK = [
+  { version: "3.5", date: "30 nov 2026", title: "Filtros Inteligentes, Ordenamiento y Lista para Dra. Lilliam", items: ["Nuevos controles para ordenar por fecha, hora, expediente (orden alfabético y numérico), persona o formulario en Alertas e Historial.", "Filtros rápidos por expediente, rango o fecha exacta, estado y asistente/creador para ubicar registros en segundos (para Asistentes y Dra. Lilliam).", "Modo Lista compacta / Cuadrícula ahora disponible también para la Dra. Lilliam en Alertas pendientes, Alertas corregidas y Reportes enviados."] },
   { version: "3.4", date: "24 nov 2026", title: "Centro de Actualizaciones y Modo Mantenimiento", items: ["Nuevo aviso flotante discreto cuando hay una versión nueva disponible, con botón «Actualizar» sin perder tu trabajo.", "Nueva sección en Ajustes → «Actualizaciones y novedades» con historial de cambios (¿Qué hay de nuevo?) y botón manual para actualizar.", "Control remoto de Modo Mantenimiento desde Ajustes y Google Sheets, con acceso de prueba privado para el administrador.", "Service Worker optimizado para cargar siempre los últimos cambios cuando hay conexión."] },
   { version: "3.3", date: "24 nov 2026", title: "Mayor Fluidez, Lista a Ancho Completo y Vista Investigadora", items: ["Lista compacta corregida a ancho completo en Alertas e Historial, con encabezados alineados en una sola fila.", "Animaciones y desplazamientos optimizados para responder al instante en PC y celular.", "Botones Exportar CSV y PDF visibles únicamente en Alertas, Avance e Historial.", "Ocultado el panel de acceso rápido de asistentes en la vista de la Dra. Lilliam."] },
   { version: "3.2", date: "24 nov 2026", title: "Estabilidad en PC, Calendario y Carrusel de Alertas", items: ["Corregida la carga inmediata en pantallas grandes sin necesidad de redimensionar la ventana.", "Calendario de Visitas a ancho completo en escritorio y ocultado del buscador donde no corresponde.", "Soporte de vista Lista/Cuadrícula y búsqueda dentro de Historial → Alertas, con modal interactivo."] },
@@ -334,15 +340,15 @@ function view(){
   if(role==="dra"){loadAlertPrefs();applyDraTab()}
 } 
 let histMode="alertas";
-function histUI(){document.querySelectorAll("[data-hm]").forEach(b=>b.classList.toggle("on",b.dataset.hm===histMode));$("#histAlerts").hidden=histMode!=="alertas";$("#recent").hidden=histMode!=="reportes"}
-document.querySelectorAll("[data-hm]").forEach(b=>b.onclick=()=>{histMode=b.dataset.hm;histUI()});
+function histUI(){document.querySelectorAll("[data-hm]").forEach(b=>b.classList.toggle("on",b.dataset.hm===histMode));$("#histAlerts").hidden=histMode!=="alertas";$("#recent").hidden=histMode!=="reportes";const hb=$("#draHistFilterBar");if(hb)hb.dataset.barSig="";if(role==="dra"&&draTab==="historial"){if(histMode==="reportes")renderRecent();else renderAlerts()}}
+document.querySelectorAll("[data-hm]").forEach(b=>b.onclick=()=>{histMode=b.dataset.hm;sigAlert="";sigRecent="";if(FILTER_STATE&&FILTER_STATE.draHist)FILTER_STATE.draHist.author="";histUI()});
 function applyDraTab(){if(role!=="dra")return;setTimeout(renderAvDra,0);setTimeout(renderCalDra,0);
 document.querySelectorAll("[data-dratab]").forEach(b=>b.classList.toggle("on",b.dataset.dratab===draTab));
 if($("#fabDra"))$("#fabDra").classList.toggle("on",draTab==="reportes");
-$("#vDra").hidden=draTab!=="reportes";$("#vAlertas").hidden=draTab!=="alertas";$("#vHist").hidden=draTab!=="historial";$("#vAvance").hidden=draTab!=="avance";if($("#vCalDra"))$("#vCalDra").hidden=draTab!=="visitas";$("#alertForm").hidden=true;$("#alT").hidden=false;$("#alertsList").hidden=false;
+$("#vDra").hidden=draTab!=="reportes";$("#vAlertas").hidden=draTab!=="alertas";$("#vHist").hidden=draTab!=="historial";$("#vAvance").hidden=draTab!=="avance";if($("#vCalDra"))$("#vCalDra").hidden=draTab!=="visitas";$("#alertForm").hidden=true;$("#alT").hidden=false;$("#alertsList").hidden=false;if($("#draAlBar"))$("#draAlBar").hidden=(role!=="dra");
 if(draTab==="alertas"){$("#alH").textContent="Alertas de corrección";$("#alP").textContent="Solicitudes de los asistentes por atender.";$("#alT").textContent="Pendientes de corregir"}
-histUI();if(typeof updateDesktopChrome==="function")updateDesktopChrome();window.scrollTo({top:0,behavior:"smooth"})}
-document.querySelectorAll("[data-dratab]").forEach(b=>b.onclick=()=>{draTab=b.dataset.dratab;applyDraTab();renderAlerts();loadAlerts()});
+updateViewModeUI();histUI();if(typeof updateDesktopChrome==="function")updateDesktopChrome();window.scrollTo({top:0,behavior:"smooth"})}
+document.querySelectorAll("[data-dratab]").forEach(b=>b.onclick=()=>{draTab=b.dataset.dratab;sigAlert="";sigRecent="";applyDraTab();renderAlerts();loadAlerts()});
 if($("#fabDra"))$("#fabDra").onclick=()=>{if(window.closeSet)window.closeSet();draTab="reportes";applyDraTab()};
 
 // ---- Preferencias de notificaciones y correo ----
@@ -415,7 +421,7 @@ $("#sw").onclick=e=>{const b=e.target.closest(".sw");if(!b)return;localStorage.s
 $("#modeTabs").onclick=e=>{const m=e.target.closest("[data-m]")?.dataset.m;if(!m)return;m==="auto"?localStorage.removeItem("ms_theme"):localStorage.setItem("ms_theme",m);theme();thUI()};
 $("#bThemes").onclick=()=>{$("#themeBox").hidden=!$("#themeBox").hidden;thUI()};
 let avMode="bd",hsMode="exp";
-document.querySelectorAll("[data-hs]").forEach(b=>b.onclick=()=>{hsMode=b.dataset.hs;document.querySelectorAll("[data-hs]").forEach(x=>x.classList.toggle("on",x===b));sig="";render()});
+document.querySelectorAll("[data-hs]").forEach(b=>b.onclick=()=>{hsMode=b.dataset.hs;document.querySelectorAll("[data-hs]").forEach(x=>x.classList.toggle("on",x===b));const ab=$("#asisFilterBar");if(ab)ab.dataset.barSig="";if(FILTER_STATE&&FILTER_STATE.asis)FILTER_STATE.asis.author="";sig="";sigAlert="";render()});
 function trkOne(r,k){const e=r[k+"E"],p=r[k+"R"];return `<div class="trk"><select data-a="s" data-k="${k}" data-id="${esc(r.id)}">${["Sin iniciar","En proceso","Finalizado"].map(o=>`<option${o===e?" selected":""}>${o}</option>`).join("")}</select><input type="text" placeholder="¿Quién lo hace?" value="${esc(p)}" data-a="w" data-k="${k}" data-id="${esc(r.id)}"></div>`}
 function avH(it){const nm=avMode==="bd"?"Base de datos":"RedCap",all=DB.filter(r=>/^(Pendiente|Completado)$/.test(r.estado)),done=all.filter(r=>r[avMode+"E"]==="Finalizado").length,pct=all.length?Math.round(done/all.length*100):0;
 return `<div class="card sum"><div class="row"><b>${nm}</b><span class="sp"></span><span class="mu">${done} de ${all.length} finalizados · ${pct}%</span></div><div class="bar"><i style="width:${pct}%"></i></div></div>`+(it.length?it.map(r=>{const e=r[avMode+"E"];return `<div class="card"><div class="row"><b class="exp">${esc(r.expediente)}</b><span class="sp"></span><span class="tag ${e==="Finalizado"?"st-a":e==="En proceso"?"co":""}">${esc(e)}</span></div>${trkOne(r,avMode)}</div>`}).join(""):'<div class="empty">Nada por aquí</div>')}
@@ -1073,8 +1079,271 @@ G.forEach(g=>{const m=g[1].filter(f=>r.formularios.includes(f));if(!m.length)ret
 h+=`<details class="vd"${tab==="alertas"?" open":""}><summary><b>${g[0]}</b><span class="gc on">${m.length}</span><span class="sp"></span><span class="chev">${ic("chev")}</span></summary><div class="chips">${m.map(f=>`<span class="chip">${esc(f)}</span>`).join("")}</div></details>`});
 const o=r.formularios.filter(f=>!used.has(f));
 if(o.length)h+=`<div class="chips">${o.map(f=>`<span class="chip">${esc(f)}</span>`).join("")}</div>`;return h}
-function renderRecent(){if(role!=="dra")return;const it=DB.slice(-30).reverse(),s=JSON.stringify(it);if(s===sigRecent)return;sigRecent=s;
-$("#recent").innerHTML=it.length?it.map(r=>`<div class="card"><div class="row"><b>${esc(r.expediente)}</b><span class="sp"></span><span class="tag ${r.estado==="Pendiente"?"co":""}">${r.estado==="Pendiente"?"Pendiente":"✓ "+esc(r.estado)}</span></div><p class="mu s">${esc(r.timestamp)}</p>${chk(r)}${trk(r,0)}${obsH(r)}</div>`).join(""):'<div class="empty">Aún no hay envíos</div>'}
+// ---- Motor unificado de Ordenamiento y Filtros (Asistentes y Dra. Lilliam) ----
+function parseAnyDate(raw){
+  if(!raw) return null;
+  if(raw instanceof Date) return isNaN(raw.getTime()) ? null : raw;
+  const s = String(raw).trim();
+  if(!s) return null;
+  let m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[\sT,]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+  if(m){
+    const d = new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]), Number(m[4]||0), Number(m[5]||0), Number(m[6]||0));
+    return isNaN(d.getTime()) ? null : d;
+  }
+  m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[\sT]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+  if(m){
+    const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]||0), Number(m[5]||0), Number(m[6]||0));
+    return isNaN(d.getTime()) ? null : d;
+  }
+  const parsed = new Date(s);
+  return isNaN(parsed.getTime()) ? null : parsed;
+}
+function dateToYMD(d){
+  if(!d) return "";
+  return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
+}
+function naturalCmp(a, b){
+  return String(a || "").localeCompare(String(b || ""), "es", { numeric: true, sensitivity: "base" });
+}
+function metaExp(r){
+  return {
+    exp: r.expediente || "",
+    dateStr: r.timestamp || (r.fechaVisita ? r.fechaVisita + " " + (r.horaVisita || "") : ""),
+    status: r.estado || "",
+    statusAlt: r.estadoParticipante || "",
+    author: r.estadoParticipante || "",
+    form: (r.formularios || []).join(", "),
+    search: [r.expediente, ...(r.formularios || []), r.estadoParticipante, r.estado, r.notas, r.timestamp].join(" ")
+  };
+}
+function metaAlert(a){
+  return {
+    exp: a.expediente || "",
+    dateStr: a.fecha || a.fechaResolucion || "",
+    status: a.estado || "Pendiente",
+    statusAlt: "",
+    author: a.creador || "",
+    form: a.formularios || "",
+    search: [a.expediente, a.formularios, a.pregunta, a.observaciones, a.creador, a.estado, a.fecha].join(" ")
+  };
+}
+const FILTER_DOM_MAP = {
+  asis: { bar:"#asisFilterBar", btn:"#btnAsisFilter", q:"#q" },
+  draAl: { bar:"#draAlFilterBar", btn:"#btnDraAlFilter", q:"#qDraAl" },
+  draHist: { bar:"#draHistFilterBar", btn:"#btnDraHistFilter", q:"#qDraHist" }
+};
+function hasActiveFilters(st){
+  return !!(st && (st.sort !== "date-desc" || st.exp || st.dateRange || st.dateExact || st.status || st.author));
+}
+function getFilterSignature(scope){
+  const st = FILTER_STATE[scope];
+  const dom = FILTER_DOM_MAP[scope];
+  const qEl = dom ? document.querySelector(dom.q) : null;
+  const qVal = qEl ? qEl.value.trim().toLowerCase() : "";
+  return JSON.stringify(st) + "|" + qVal;
+}
+function getScopeConfig(scope){
+  const isExpAsis = (scope === "asis" && tab === "alertas") || (scope === "asis" && tab === "historial" && hsMode === "exp");
+  const isDraRep = (scope === "draHist" && histMode === "reportes");
+  const isAlerts = !isExpAsis && !isDraRep;
+  return {
+    isAlerts,
+    statusOpts: isAlerts
+      ? [["Pendiente","Pendiente"],["Corregida","Corregida"]]
+      : (scope === "asis" && tab === "historial"
+          ? [["Completado","Completado"],["Activo","Activo"],["Finalizó","Finalizó"],["Se retiró","Se retiró"]]
+          : [["Activo","Activo"],["Finalizó","Finalizó"],["Se retiró","Se retiró"],["Pendiente","Pendiente"],["Completado","Completado"]])
+  };
+}
+function renderFilterBar(scope, rawItems, metaFn, visibleCount){
+  const dom = FILTER_DOM_MAP[scope];
+  if(!dom) return;
+  const bar = document.querySelector(dom.bar);
+  const btn = document.querySelector(dom.btn);
+  const st = FILTER_STATE[scope];
+  const active = hasActiveFilters(st);
+  if(btn){
+    btn.classList.toggle("open", !!st.open);
+    btn.classList.toggle("has-active", active);
+    btn.setAttribute("aria-expanded", st.open ? "true" : "false");
+  }
+  if(!bar) return;
+  bar.hidden = !st.open;
+  if(!st.open) return;
+
+  const cfg = getScopeConfig(scope);
+  const expMap = new Map(), authorMap = new Map();
+  rawItems.forEach(item => {
+    const m = metaFn(item);
+    const e = String(m.exp || "").trim();
+    if(e) expMap.set(e.toUpperCase(), e);
+    const a = String(m.author || "").trim();
+    if(a) authorMap.set(a, a);
+  });
+  const exps = [...expMap.values()].sort(naturalCmp);
+  const authors = [...authorMap.values()].sort(naturalCmp);
+
+  const expOptions = ['<option value="">Todos</option>'].concat(exps.map(e => `<option value="${esc(e)}"${st.exp===e?' selected':''}>${esc(e)}</option>`)).join("");
+  const authorOptions = ['<option value="">Todos</option>'].concat(authors.map(a => `<option value="${esc(a)}"${st.author===a?' selected':''}>${esc(a)}</option>`)).join("");
+  const statusOptions = ['<option value="">Todos</option>'].concat(cfg.statusOpts.map(([v,lbl]) => `<option value="${esc(v)}"${st.status===v?' selected':''}>${esc(lbl)}</option>`)).join("");
+  const sortOpts = [
+    ["date-desc", "Más recientes primero"],
+    ["date-asc", "Más antiguos primero"],
+    ["time-asc", "Hora (temprano → tarde)"],
+    ["time-desc", "Hora (tarde → temprano)"],
+    ["exp-asc", "Expediente (A → Z / 1 → 9)"],
+    ["exp-desc", "Expediente (Z → A / 9 → 1)"],
+    ["author-asc", cfg.isAlerts ? "Creador (A → Z)" : "Participante (A → Z)"],
+    ["form-asc", "Formulario (A → Z)"]
+  ];
+  const sortHtml = sortOpts.map(([v,lbl]) => `<option value="${v}"${st.sort===v?' selected':''}>${lbl}</option>`).join("");
+
+  const modeKey = scope + "|" + cfg.isAlerts + "|" + (tab||"") + "|" + (hsMode||"") + "|" + (histMode||"");
+  const sigOpts = exps.join(",") + "|" + authors.join(",");
+  if(bar.dataset.barMode !== modeKey || bar.dataset.barOpts !== sigOpts){
+    bar.dataset.barMode = modeKey;
+    bar.dataset.barOpts = sigOpts;
+    bar.innerHTML = `
+      <div class="filter-pill">
+        <label for="${scope}-sort">Ordenar</label>
+        <select id="${scope}-sort" data-fscope="${scope}" data-fkey="sort">${sortHtml}</select>
+      </div>
+      <div class="filter-pill">
+        <label for="${scope}-exp">Expediente</label>
+        <select id="${scope}-exp" data-fscope="${scope}" data-fkey="exp">${expOptions}</select>
+      </div>
+      <div class="filter-pill">
+        <label for="${scope}-date">Periodo</label>
+        <select id="${scope}-date" data-fscope="${scope}" data-fkey="dateRange">
+          <option value="">Cualquier fecha</option>
+          <option value="today">Hoy</option>
+          <option value="7d">Últimos 7 días</option>
+          <option value="30d">Últimos 30 días</option>
+        </select>
+      </div>
+      <div class="filter-pill">
+        <label for="${scope}-dexact">Día exacto</label>
+        <input type="date" id="${scope}-dexact" data-fscope="${scope}" data-fkey="dateExact" value="${esc(st.dateExact)}">
+      </div>
+      <div class="filter-pill">
+        <label for="${scope}-status">Estado</label>
+        <select id="${scope}-status" data-fscope="${scope}" data-fkey="status">${statusOptions}</select>
+      </div>
+      ${cfg.isAlerts ? `<div class="filter-pill">
+        <label for="${scope}-author">Creador</label>
+        <select id="${scope}-author" data-fscope="${scope}" data-fkey="author">${authorOptions}</select>
+      </div>` : ""}
+      <button type="button" class="filter-clear-btn" data-fclear="${scope}" ${active?"":"hidden"}>Limpiar</button>
+      <span class="filter-count-chip"></span>
+    `;
+  }
+  const setVal = (id, v) => { const el = document.getElementById(id); if(el && el.value !== v) el.value = v; };
+  setVal(scope + "-sort", st.sort);
+  setVal(scope + "-exp", st.exp);
+  setVal(scope + "-date", st.dateRange);
+  setVal(scope + "-dexact", st.dateExact);
+  setVal(scope + "-status", st.status);
+  if(cfg.isAlerts) setVal(scope + "-author", st.author);
+  const cBtn = bar.querySelector("[data-fclear]");
+  if(cBtn) cBtn.hidden = !active;
+  const cChip = bar.querySelector(".filter-count-chip");
+  if(cChip) cChip.textContent = `${visibleCount} ${visibleCount===1?"resultado":"resultados"}`;
+}
+function applySortAndFilter(rawItems, scope, metaFn){
+  const st = FILTER_STATE[scope];
+  const dom = FILTER_DOM_MAP[scope];
+  const qEl = dom ? document.querySelector(dom.q) : null;
+  const q = qEl ? qEl.value.toLowerCase().trim() : "";
+
+  const now = new Date();
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const dayMs = 86400000;
+
+  let out = rawItems.filter(item => {
+    const m = metaFn(item);
+    if(q && !String(m.search || "").toLowerCase().includes(q)) return false;
+    if(st.exp && String(m.exp || "").trim().toUpperCase() !== st.exp.toUpperCase()) return false;
+    if(st.status && String(m.status || "") !== st.status && String(m.statusAlt || "") !== st.status) return false;
+    if(st.author && String(m.author || "").trim() !== st.author) return false;
+    if(st.dateExact){
+      const d = parseAnyDate(m.dateStr);
+      if(!d || dateToYMD(d) !== st.dateExact) return false;
+    } else if(st.dateRange){
+      const d = parseAnyDate(m.dateStr);
+      if(!d) return false;
+      const ts = d.getTime();
+      if(st.dateRange === "today"){
+        if(ts < todayStart || ts >= todayStart + dayMs) return false;
+      } else if(st.dateRange === "7d"){
+        if(ts < todayStart - 6 * dayMs) return false;
+      } else if(st.dateRange === "30d"){
+        if(ts < todayStart - 29 * dayMs) return false;
+      }
+    }
+    return true;
+  });
+
+  const getTs = item => { const d = parseAnyDate(metaFn(item).dateStr); return d ? d.getTime() : 0; };
+  const getMins = item => { const d = parseAnyDate(metaFn(item).dateStr); return d ? (d.getHours() * 60 + d.getMinutes()) : -1; };
+
+  out = out.slice().sort((a, b) => {
+    const ma = metaFn(a), mb = metaFn(b);
+    switch(st.sort){
+      case "date-asc": return (getTs(a) - getTs(b)) || naturalCmp(ma.exp, mb.exp);
+      case "date-desc": return (getTs(b) - getTs(a)) || naturalCmp(ma.exp, mb.exp);
+      case "time-asc": {
+        const ta = getMins(a), tb = getMins(b);
+        if(ta === -1 && tb === -1) return 0;
+        if(ta === -1) return 1;
+        if(tb === -1) return -1;
+        return (ta - tb) || (getTs(b) - getTs(a));
+      }
+      case "time-desc": {
+        const ta = getMins(a), tb = getMins(b);
+        if(ta === -1 && tb === -1) return 0;
+        if(ta === -1) return 1;
+        if(tb === -1) return -1;
+        return (tb - ta) || (getTs(b) - getTs(a));
+      }
+      case "exp-asc": return naturalCmp(ma.exp, mb.exp) || (getTs(b) - getTs(a));
+      case "exp-desc": return naturalCmp(mb.exp, ma.exp) || (getTs(b) - getTs(a));
+      case "author-asc": return naturalCmp(ma.author || ma.status, mb.author || mb.status) || naturalCmp(ma.exp, mb.exp);
+      case "form-asc": return naturalCmp(ma.form, mb.form) || naturalCmp(ma.exp, mb.exp);
+      default: return getTs(b) - getTs(a);
+    }
+  });
+
+  renderFilterBar(scope, rawItems, metaFn, out.length);
+  return out;
+}
+function triggerScopeRefresh(scope){
+  if(scope === "asis"){
+    sig = ""; sigAlert = "";
+    render();
+    if(role === "asis" && tab === "historial") renderAlerts();
+  } else if(scope === "draAl"){
+    sigAlert = "";
+    renderAlerts();
+  } else if(scope === "draHist"){
+    sigAlert = ""; sigRecent = "";
+    if(histMode === "reportes") renderRecent();
+    else renderAlerts();
+  }
+}
+
+function renderRecent(){
+  if(role!=="dra")return;
+  if(draTab!=="historial"||histMode!=="reportes")return;
+  const host=$("#recent");if(!host)return;
+  const it=applySortAndFilter(DB,"draHist",metaExp);
+  const s=JSON.stringify(it)+"|"+asisViewMode+"|"+getFilterSignature("draHist");
+  if(s===sigRecent&&host.innerHTML)return;
+  sigRecent=s;
+  draReportList=it;
+  host.classList.toggle("is-list-mode",asisViewMode==="list");
+  host.innerHTML=it.length?(asisViewMode==="list"?it.map((r,i)=>renderDraReportCompactCard(r,i)).join(""):it.map((r,i)=>renderDraReportFullCardHTML(r,i,false)).join("")):'<div class="empty">Aún no hay envíos que coincidan</div>';
+  if(isCarouselOpen&&asisCarouselKind==="rep")updateCarouselCard();
+}
 function dtag(f){const t=new Date();t.setHours(0,0,0,0);const n=Math.round((new Date(f+"T00:00:00")-t)/864e5);return n<0?'<span class="tag co">Vencida</span>':n===0?'<span class="tag lime">Hoy</span>':n===1?'<span class="tag">Mañana</span>':""}
 function ago(t){const m=String(t).match(/(\d+)\/(\d+)\/(\d+) (\d+):(\d+)/);if(!m)return"";const d=Math.round((Date.now()-new Date(m[3],m[2]-1,m[1],m[4],m[5]))/6e4);return d<1?"ahora":d<60?`hace ${d} min`:d<1440?`hace ${Math.floor(d/60)} h`:`hace ${Math.floor(d/1440)} d`}
 
@@ -1675,18 +1944,50 @@ function renderDesktopDashboard(){
 }
 
 function updateViewModeUI(){
-  const btn = document.getElementById("btnViewMode");
-  if(!btn) return;
-  const isExpView = (role === "asis" && (tab === "alertas" || tab === "historial"));
-  btn.hidden = !isExpView;
-  btn.style.display = isExpView ? "grid" : "none";
   const isList = (asisViewMode === "list");
-  btn.classList.toggle("is-list", isList);
-  btn.title = isList ? "Cambiar a tarjetas completas (Cuadros)" : "Cambiar a tarjetas delgadas (Lista compacta)";
+  const titleTxt = isList ? "Cambiar a tarjetas completas (Cuadros)" : "Cambiar a tarjetas delgadas (Lista compacta)";
+  const btn = document.getElementById("btnViewMode");
+  if(btn){
+    const isExpView = (role === "asis" && (tab === "alertas" || tab === "historial"));
+    btn.hidden = !isExpView;
+    btn.style.display = isExpView ? "grid" : "none";
+    btn.classList.toggle("is-list", isList);
+    btn.title = titleTxt;
+  }
+  ["#btnDraAlViewMode", "#btnDraHistViewMode"].forEach(sel => {
+    const b = document.querySelector(sel);
+    if(!b) return;
+    b.classList.toggle("is-list", isList);
+    b.title = titleTxt;
+  });
 }
 
-function renderAlertFullCardHTML(a, isModal = false){
-  return `<div class="card alert-card ${a.estado==="Corregida"?"done":""}"><div class="row"><b class="exp">${esc(a.expediente)}</b><span class="sp"></span><span class="tag ${a.estado==="Corregida"?"lime":"co"}">${esc(a.estado)}</span></div><p class="mu s">Creada: ${esc(a.fecha)} · Por: <b>${esc(a.creador)}</b></p><p><b>Formulario:</b> ${esc(a.formularios)}</p><p><b>Pregunta por revisar:</b> ${esc(a.pregunta)}</p><p><b>Observaciones:</b> ${esc(a.observaciones)}</p>${a.respuesta?`<p><b>Respuesta de la Dra.:</b> ${esc(a.respuesta)}</p><p class="mu s">Corregida: ${esc(a.fechaResolucion||"")}</p>`:""}<div class="row" style="margin-top:10px">${role==="dra"&&a.estado!=="Corregida"?`<button class="ghost" data-alert-resolve="${esc(a.id)}">Marcar corregida</button>`:""}<span class="sp"></span><button class="ghost" data-alert-delete="${esc(a.id)}">Eliminar</button></div></div>`;
+function renderAlertFullCardHTML(a, isModal = false, idx = -1){
+  return `<div class="card alert-card ${a.estado==="Corregida"?"done":""}"><div class="row ${!isModal&&idx>=0?'card-tap-hint':''}" ${!isModal&&idx>=0?`data-open-alert-carousel="${idx}" title="Toca para ver en carrusel"`:""}><b class="exp">${esc(a.expediente)}</b><span class="sp"></span><span class="tag ${a.estado==="Corregida"?"lime":"co"}">${esc(a.estado)}</span></div><p class="mu s">Creada: ${esc(a.fecha)} · Por: <b>${esc(a.creador)}</b></p><p><b>Formulario:</b> ${esc(a.formularios)}</p><p><b>Pregunta por revisar:</b> ${esc(a.pregunta)}</p><p><b>Observaciones:</b> ${esc(a.observaciones)}</p>${a.respuesta?`<p><b>Respuesta de la Dra.:</b> ${esc(a.respuesta)}</p><p class="mu s">Corregida: ${esc(a.fechaResolucion||"")}</p>`:""}<div class="row" style="margin-top:10px">${role==="dra"&&a.estado!=="Corregida"?`<button class="ghost" data-alert-resolve="${esc(a.id)}">Marcar corregida</button>`:""}<span class="sp"></span><button class="ghost" data-alert-delete="${esc(a.id)}">Eliminar</button></div></div>`;
+}
+
+function renderDraReportCompactCard(r, idx){
+  const formsCount = (r.formularios || []).length;
+  const chipSlice = (r.formularios || []).slice(0, 3);
+  const extraCount = formsCount - 3;
+  return `<div class="card asis-compact-card" data-open-rep-carousel="${idx}">
+  <div class="asis-compact-row">
+    <div class="asis-compact-info">
+      <b class="exp">${esc(r.expediente)}</b>
+      <span class="tag ${r.estado==="Pendiente"?"co":""}">${r.estado==="Pendiente"?"Pendiente":"✓ "+esc(r.estado)}</span>
+      ${r.estadoParticipante ? `<span class="tag ${ec(r.estadoParticipante)}">${esc(r.estadoParticipante)}</span>` : ""}
+      ${r.timestamp ? `<span class="mu s">${esc(ago(r.timestamp))}</span>` : ""}
+    </div>
+    <div class="asis-compact-arrow">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M6 9l6 6 6-6"/></svg>
+    </div>
+  </div>
+  ${formsCount ? `<div class="asis-compact-chips">${chipSlice.map(f => `<span class="chip-sm">${esc(f)}</span>`).join("")}${extraCount > 0 ? `<span class="chip-sm extra">+${extraCount}</span>` : ""}</div>` : ""}
+</div>`;
+}
+
+function renderDraReportFullCardHTML(r, idx = -1, isModal = false){
+  return `<div class="card"><div class="row ${!isModal&&idx>=0?'card-tap-hint':''}" ${!isModal&&idx>=0?`data-open-rep-carousel="${idx}" title="Toca para ver en carrusel"`:""}><b class="exp">${esc(r.expediente)}</b><span class="sp"></span><span class="tag ${r.estado==="Pendiente"?"co":""}">${r.estado==="Pendiente"?"Pendiente":"✓ "+esc(r.estado)}</span></div><p class="mu s">${esc(r.timestamp)}</p>${chk(r)}${trk(r,0)}${obsH(r)}</div>`;
 }
 
 function renderAlertCompactCard(a, idx){
@@ -1771,6 +2072,21 @@ function openAlertCarousel(idx){
   renderCarouselSlide();
 }
 
+function openDraReportCarousel(idx){
+  if(!draReportList || !draReportList.length) return;
+  asisCarouselKind = "rep";
+  asisCarouselIdx = Math.max(0, Math.min(idx, draReportList.length - 1));
+  const modal = document.getElementById("asisCarouselModal");
+  if(!modal) return;
+  modal.hidden = false;
+  requestAnimationFrame(() => {
+    modal.classList.add("open");
+  });
+  isCarouselOpen = true;
+  document.body.style.overflow = "hidden";
+  renderCarouselSlide();
+}
+
 function closeAsisCarousel(){
   const modal = document.getElementById("asisCarouselModal");
   if(!modal) return;
@@ -1784,20 +2100,26 @@ function closeAsisCarousel(){
   document.body.style.overflow = "";
 }
 
+function getCarouselList(){
+  if(asisCarouselKind === "al") return asisAlertList;
+  if(asisCarouselKind === "rep") return draReportList;
+  return asisCarouselList;
+}
+
 function goToCarouselSlide(idx){
-  const list = asisCarouselKind === "al" ? asisAlertList : asisCarouselList;
+  const list = getCarouselList();
   if(idx < 0 || idx >= list.length) return;
   asisCarouselIdx = idx;
   renderCarouselSlide(true);
 }
 
 function renderCarouselSlide(animated = false){
-  const list = asisCarouselKind === "al" ? asisAlertList : asisCarouselList;
+  const list = getCarouselList();
   const item = list[asisCarouselIdx];
   if(!item){ closeAsisCarousel(); return; }
   
   const titleEl = document.getElementById("asisCarouselTitle");
-  if(titleEl) titleEl.textContent = asisCarouselKind === "al" ? `Alerta · ${item.expediente || ""}` : `Exp. ${item.expediente || ""}`;
+  if(titleEl) titleEl.textContent = asisCarouselKind === "al" ? `Alerta · ${item.expediente || ""}` : asisCarouselKind === "rep" ? `Reporte · ${item.expediente || ""}` : `Exp. ${item.expediente || ""}`;
   
   const counterEl = document.getElementById("asisCarouselCounter");
   if(counterEl){
@@ -1816,7 +2138,7 @@ function renderCarouselSlide(animated = false){
   
   const track = document.getElementById("asisCarouselTrack");
   if(track){
-    track.innerHTML = asisCarouselKind === "al" ? renderAlertFullCardHTML(item, true) : renderFullCardHTML(item, asisCarouselIdx, true);
+    track.innerHTML = asisCarouselKind === "al" ? renderAlertFullCardHTML(item, true) : asisCarouselKind === "rep" ? renderDraReportFullCardHTML(item, asisCarouselIdx, true) : renderFullCardHTML(item, asisCarouselIdx, true);
     if(animated){
       track.style.opacity = "0.7";
       track.style.transform = "scale(0.98)";
@@ -1831,7 +2153,7 @@ function renderCarouselSlide(animated = false){
 
 function updateCarouselCard(){
   if(!isCarouselOpen) return;
-  const list = asisCarouselKind === "al" ? asisAlertList : asisCarouselList;
+  const list = getCarouselList();
   if(asisCarouselIdx >= list.length){
     asisCarouselIdx = Math.max(0, list.length - 1);
   }
@@ -1855,6 +2177,7 @@ function render(){
   const HD={alertas:["Expedientes por localizar","Pendientes que registró la Dra. Lilliam."],visitas:["Próximas visitas","Participantes con visita programada."],historial:["Historial","Expedientes ya procesados."],avance:["Avance de trabajo","Marca en qué etapa va cada expediente."]}[tab];
   if(HD){$("#aH").textContent=HD[0];$("#aP").textContent=HD[1]}
   $("#vAsis").hidden=tab==="nueva";
+  if($("#draAlBar"))$("#draAlBar").hidden=true;
   $("#avTabs").hidden=tab!=="avance";
   $("#stats").hidden=(tab!=="alertas");
   $("#hsTabs").hidden=tab!=="historial";
@@ -1864,7 +2187,7 @@ function render(){
   const pend=DB.filter(r=>r.estado==="Pendiente").length;
   $("#cnt").textContent=pend?`(${pend})`:"";
   document.title=(pend?`(${pend}) `:"")+"nexo";
-  const q=$("#q").value.toLowerCase().trim(),s=JSON.stringify(DB)+tab+q+avMode+hsMode+JSON.stringify(AVD)+JSON.stringify(COM)+rcSub+AB+calY+"-"+calM+"-"+calSel+"-"+calCompact;
+  const q=$("#q").value.toLowerCase().trim(),s=JSON.stringify(DB)+tab+q+avMode+hsMode+asisViewMode+getFilterSignature("asis")+JSON.stringify(AVD)+JSON.stringify(COM)+rcSub+AB+calY+"-"+calM+"-"+calSel+"-"+calCompact;
   if(s===sig)return;
   if(document.activeElement?.matches("#list input,#list select,#list textarea"))return;
   const _prevAg=document.querySelector(".ag");if(_prevAg){AGX[0]=_prevAg.scrollLeft;AGY[0]=_prevAg.scrollTop;}
@@ -1872,12 +2195,23 @@ function render(){
   document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.tab===tab));
   const nue=DB.filter(r=>r.estado==="Pendiente"&&r.esNuevo).length,vis=DB.filter(r=>r.fechaVisita).length;
   $("#stats").innerHTML=`<button data-tab="alertas"><b>${pend}</b><span>Pendientes</span></button><button data-tab="alertas"><b>${nue}</b><span>Nuevas</span></button><button data-tab="visitas"><b>${vis}</b><span>Visitas</span></button>`;
-  let it=DB.slice().reverse().filter(r=>!q||(r.expediente+" "+r.formularios.join(" ")).toLowerCase().includes(q));
-  it=tab==="avance"?it.filter(r=>/^(Pendiente|Completado)$/.test(r.estado)).sort((a,b)=>(a[avMode+"E"]==="Finalizado")-(b[avMode+"E"]==="Finalizado")):tab==="alertas"?it.filter(r=>r.estado==="Pendiente"):tab==="visitas"?it.filter(r=>r.fechaVisita).sort((a,b)=>a.fechaVisita.localeCompare(b.fechaVisita)):it.filter(r=>r.estado!=="Pendiente");
+  let it=DB.slice().reverse();
+  if(tab==="avance"){
+    it=it.filter(r=>(!q||(r.expediente+" "+r.formularios.join(" ")).toLowerCase().includes(q))&&/^(Pendiente|Completado)$/.test(r.estado)).sort((a,b)=>(a[avMode+"E"]==="Finalizado")-(b[avMode+"E"]==="Finalizado"));
+  }else if(tab==="visitas"){
+    it=it.filter(r=>r.fechaVisita&&(!q||(r.expediente+" "+r.formularios.join(" ")).toLowerCase().includes(q))).sort((a,b)=>a.fechaVisita.localeCompare(b.fechaVisita));
+  }else if(tab==="alertas"){
+    it=applySortAndFilter(it.filter(r=>r.estado==="Pendiente"),"asis",metaExp);
+  }else if(tab==="historial"&&hsMode==="exp"){
+    it=applySortAndFilter(it.filter(r=>r.estado!=="Pendiente"),"asis",metaExp);
+  }
   {
-    const t=$("#avTabs"), sRow=document.getElementById("searchRow")||$("#q"), heroEl=$("#vAsis .hero");
+    const t=$("#avTabs"), sRow=document.getElementById("searchRow")||$("#q"), heroEl=$("#vAsis .hero"), fBtn=$("#btnAsisFilter"), fBar=$("#asisFilterBar");
+    const hideSearch=(tab==="avance"||tab==="visitas");
     if(t&&tab==="avance") t.hidden=false;
-    if(sRow) sRow.hidden=(tab==="avance"||tab==="visitas");
+    if(sRow) sRow.hidden=hideSearch;
+    if(fBtn) fBtn.hidden=hideSearch;
+    if(hideSearch&&fBar) fBar.hidden=true;
     if(heroEl) heroEl.hidden=tab==="visitas";
   }
   asisCarouselList=it;
@@ -1886,7 +2220,7 @@ function render(){
   $("#list").classList.toggle("is-cards", isCards);
   $("#list").classList.toggle("is-list-mode", isCards && asisViewMode==="list");
   $("#list").innerHTML=tab==="avance"?avPage(1,it):tab==="visitas"?buildCalHTML(q):it.length?(asisViewMode==="list"&&(tab==="alertas"||tab==="historial")?it.map((r,i)=>renderCompactCard(r,i)).join(""):it.map((r,i)=>renderFullCardHTML(r,i)).join(""))
-  :`<div class="empty">${tab==="alertas"?"🎉 No hay alertas pendientes":"Nada por aquí"}</div>`;
+  :`<div class="empty">${tab==="alertas"&&!hasActiveFilters(FILTER_STATE.asis)&&!q?"🎉 No hay alertas pendientes":"Nada por aquí"}</div>`;
   calAnim="";
   if(tab==="historial") renderAlerts();
   if(typeof renderDesktopDashboard==="function") renderDesktopDashboard();
@@ -1895,10 +2229,11 @@ let qTimer = null;
 $("#q").oninput = () => {
   clearTimeout(qTimer);
   qTimer = setTimeout(() => {
-    render();
-    if(role==="asis" && tab==="historial") renderAlerts();
+    triggerScopeRefresh("asis");
   }, 45);
 };
+if($("#qDraAl"))$("#qDraAl").oninput=()=>{clearTimeout(qTimer);qTimer=setTimeout(()=>triggerScopeRefresh("draAl"),45)};
+if($("#qDraHist"))$("#qDraHist").oninput=()=>{clearTimeout(qTimer);qTimer=setTimeout(()=>triggerScopeRefresh("draHist"),45)};
 $("#stats").onclick=e=>{const t=e.target.closest("button")?.dataset.tab;if(t){tab=t;sig="";render()}};
 $("#nav").onclick=e=>{const t=e.target.closest("button")?.dataset.tab;if(t==="ajustes")return;if(t&&t!=="nueva"&&window.closeSet)closeSet();if(t==="nueva"){const f=$("#alertForm");f.classList.remove("out");f.hidden=false;f.scrollTop=0;return}if(t){tab=t;sig="";hideAlertForm();render();loadAlerts()}};
 
@@ -1951,19 +2286,41 @@ if(cTrack){
   cTrack.onchange=(e)=>handleCardChange(e,true);
 }
 
-const btnVM=document.getElementById("btnViewMode");
-if(btnVM){
-  btnVM.onclick=()=>{
-    asisViewMode=(asisViewMode==="list"?"grid":"list");
-    localStorage.setItem("ms_asis_view_mode",asisViewMode);
-    sig="";
-    sigAlert="";
-    updateViewModeUI();
-    render();
-    if(role==="asis"&&tab==="historial")renderAlerts();
-  };
+function toggleViewMode(){
+  asisViewMode = (asisViewMode === "list" ? "grid" : "list");
+  localStorage.setItem("ms_asis_view_mode", asisViewMode);
+  sig = "";
+  sigAlert = "";
+  sigRecent = "";
   updateViewModeUI();
+  if(role === "asis"){
+    render();
+    if(tab === "historial") renderAlerts();
+  } else if(role === "dra"){
+    renderAlerts();
+    renderRecent();
+  }
 }
+["#btnViewMode","#btnDraAlViewMode","#btnDraHistViewMode"].forEach(sel => {
+  const b = document.querySelector(sel);
+  if(b) b.onclick = toggleViewMode;
+});
+updateViewModeUI();
+
+[{btn:"#btnAsisFilter",scope:"asis"},{btn:"#btnDraAlFilter",scope:"draAl"},{btn:"#btnDraHistFilter",scope:"draHist"}].forEach(({btn,scope})=>{
+  const b=document.querySelector(btn);
+  if(b)b.onclick=()=>{FILTER_STATE[scope].open=!FILTER_STATE[scope].open;triggerScopeRefresh(scope)};
+});
+document.addEventListener("change",(e)=>{
+  const el=e.target.closest("[data-fscope]");
+  if(!el)return;
+  const scope=el.dataset.fscope,key=el.dataset.fkey;
+  if(!FILTER_STATE[scope]||!key)return;
+  FILTER_STATE[scope][key]=el.value;
+  if(key==="dateExact"&&el.value)FILTER_STATE[scope].dateRange="";
+  if(key==="dateRange"&&el.value)FILTER_STATE[scope].dateExact="";
+  triggerScopeRefresh(scope);
+});
 
 const cClose=document.getElementById("asisCarouselClose");
 if(cClose)cClose.onclick=closeAsisCarousel;
@@ -1988,12 +2345,33 @@ document.addEventListener("click",(e)=>{
     sig="";sigAlert="";render();loadAlerts();
     return;
   }
+  const clearBtn=e.target.closest("[data-fclear]");
+  if(clearBtn){
+    const scope=clearBtn.dataset.fclear;
+    if(FILTER_STATE[scope]){
+      FILTER_STATE[scope]={open:true,sort:"date-desc",exp:"",dateRange:"",dateExact:"",status:"",author:""};
+      const dom=FILTER_DOM_MAP[scope];
+      const qEl=dom&&document.querySelector(dom.q);
+      if(qEl)qEl.value="";
+      triggerScopeRefresh(scope);
+    }
+    return;
+  }
   const triggerAl=e.target.closest("[data-open-alert-carousel]");
   if(triggerAl){
     if(e.target.closest("input, select, textarea, button, a, label"))return;
     const idx=parseInt(triggerAl.dataset.openAlertCarousel,10);
     if(!isNaN(idx)&&asisAlertList[idx]){
       openAlertCarousel(idx);
+    }
+    return;
+  }
+  const triggerRep=e.target.closest("[data-open-rep-carousel]");
+  if(triggerRep){
+    if(e.target.closest("input, select, textarea, button, a, label"))return;
+    const idx=parseInt(triggerRep.dataset.openRepCarousel,10);
+    if(!isNaN(idx)&&draReportList[idx]){
+      openDraReportCarousel(idx);
     }
     return;
   }
@@ -2093,21 +2471,22 @@ async function loadAlerts(){try{const d=await api({action:"read",tipo:"alertas"}
 
 function renderAlerts(){
   if(role!=="dra"&&role!=="asis")return;
-  const host=role==="dra"&&draTab==="historial"?$("#histAlerts"):role==="asis"?$("#asAlerts"):$("#alertsList");
+  if(role==="dra"&&draTab==="historial"&&histMode!=="alertas")return;
+  const host=role==="dra"&&draTab==="historial"?$("#histAlerts"):role==="asis"&&tab==="historial"?$("#asAlerts"):$("#alertsList");
   if(!host)return;
   if(!alertsLoaded&&!ALERTS.length){host.innerHTML=skAlerts(3);return;}
-  let list=ALERTS.slice().reverse();
-  if(role==="dra")list=list.filter(a=>(a.estado==="Corregida")===(draTab==="historial"));
-  const q=(role==="asis"&&tab==="historial"&&$("#q"))?$("#q").value.toLowerCase().trim():"";
-  if(q){
-    list=list.filter(a=>(a.expediente+" "+a.formularios+" "+a.pregunta+" "+a.observaciones+" "+a.creador).toLowerCase().includes(q));
-  }
-  const s=JSON.stringify(list)+"|"+role+"|"+draTab+"|"+tab+"|"+hsMode+"|"+asisViewMode+"|"+q;
+  let raw=ALERTS.slice().reverse();
+  if(role==="dra")raw=raw.filter(a=>(a.estado==="Corregida")===(draTab==="historial"));
+  const scope=role==="dra"?(draTab==="historial"?"draHist":"draAl"):(tab==="historial"&&hsMode==="al"?"asis":"");
+  const list=scope?applySortAndFilter(raw,scope,metaAlert):raw;
+  const fSig=scope?getFilterSignature(scope):"";
+  const s=JSON.stringify(list)+"|"+role+"|"+draTab+"|"+tab+"|"+hsMode+"|"+histMode+"|"+asisViewMode+"|"+fSig;
   if(s===sigAlert&&host.innerHTML)return;
   sigAlert=s;
   asisAlertList=list;
-  if(role==="asis") host.classList.toggle("is-list-mode", asisViewMode==="list");
-  host.innerHTML=list.length?(role==="asis"&&asisViewMode==="list"?list.map((a,i)=>renderAlertCompactCard(a,i)).join(""):list.map(a=>renderAlertFullCardHTML(a,false)).join("")):'<div class="empty">'+(role==="dra"&&draTab==="alertas"?"🎉 No hay alertas pendientes":"Todavía no hay alertas.")+'</div>';
+  const useCompact=(asisViewMode==="list")&&(role==="dra"||(role==="asis"&&tab==="historial"&&hsMode==="al"));
+  host.classList.toggle("is-list-mode", useCompact);
+  host.innerHTML=list.length?(useCompact?list.map((a,i)=>renderAlertCompactCard(a,i)).join(""):list.map((a,i)=>renderAlertFullCardHTML(a,false,i)).join("")):'<div class="empty">'+(role==="dra"&&draTab==="alertas"?"🎉 No hay alertas pendientes":"No hay alertas con estos filtros.")+'</div>';
   if(isCarouselOpen && asisCarouselKind==="al") updateCarouselCard();
 }
 $("#cancelAlert").onclick=()=>hideAlertForm();
