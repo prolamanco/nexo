@@ -1,9 +1,18 @@
 {
-  "version": "3.6",
+  "version": "3.7",
   "date": "2026-11-30",
   "maintenance": false,
   "maintenanceMsg": "Estamos realizando mejoras en nexo. Volveremos en unos minutos.",
   "changelog": [
+    {
+      "version": "3.7",
+      "date": "30 nov 2026",
+      "title": "Registrar expediente y caché HTML mejorada",
+      "items": [
+        "Ajustado el título principal y botones a «Registrar expediente».",
+        "Mejora en el Service Worker para evitar que el navegador muestre un index.html viejo tras actualizar."
+      ]
+    },
     {
       "version": "3.6",
       "date": "30 nov 2026",

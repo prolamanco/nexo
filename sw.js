@@ -1,4 +1,4 @@
-const CACHE_NAME = "nexo-cache-v3.6";
+const CACHE_NAME = "nexo-cache-v3.7";
 const CORE_ASSETS = [
   "./",
   "./index.html",
@@ -44,8 +44,9 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(fetch(req, { cache: "no-store" }).catch(() => caches.match(req)));
     return;
   }
+  const isHtmlNav = req.mode === "navigate" || url.pathname.endsWith("/") || url.pathname.endsWith(".html");
   event.respondWith(
-    fetch(req)
+    fetch(isHtmlNav ? new Request(req, { cache: "no-store" }) : req)
       .then((res) => {
         if (res && res.status === 200) {
           const copy = res.clone();
