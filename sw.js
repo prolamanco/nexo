@@ -1,4 +1,4 @@
-const CACHE_NAME = "nexo-cache-v3.5";
+const CACHE_NAME = "nexo-cache-v3.6";
 const CORE_ASSETS = [
   "./",
   "./index.html",

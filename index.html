@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="icon" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="styles.css?v=3.5">
+<link rel="stylesheet" href="styles.css?v=3.6">
 </head>
 <body>
 <div id="toast"></div>
@@ -192,7 +192,7 @@
         <!-- Widget 3 removido por solicitud del usuario -->
       </div>
   <section id="vDra" hidden>
-    <div class="card hero"><h2>Registrar reporte</h2><p>Indica el expediente y los formularios que se llenaron.</p></div>
+    <div class="card hero"><h2>Registro de expedientes</h2><p>Indica el expediente y los formularios que se llenaron.</p></div>
     <form id="fDra">
       <div class="card">
         <label class="f">Número de expediente</label>
@@ -218,7 +218,7 @@
         <label class="opt" style="margin:0"><input type="checkbox" id="cal"><span>Agregar estas fechas a los calendarios</span></label>
         <div id="calBox" hidden><p class="mu">Se enviará una invitación a tu correo y al de los asistentes que lo hayan activado.</p><input type="text" id="calMail" inputmode="email" autocapitalize="none" placeholder="Tu correo para recibir el evento"></div>
       </div>
-      <button class="btn" id="send">Enviar reporte</button>
+      <button class="btn" id="send">Registrar expediente</button>
     </form>
   </section>
 
@@ -242,8 +242,8 @@
     <div id="list"></div><div id="asAlerts" hidden></div>
   </section>
   <section id="vHist" hidden>
-    <div class="card hero"><h2>Historial</h2><p>Consulta las alertas corregidas y los reportes que has enviado.</p></div>
-    <div class="tabs2"><button type="button" data-hm="alertas" class="on">Alertas corregidas</button><button type="button" data-hm="reportes">Reportes enviados</button></div>
+    <div class="card hero"><h2>Historial</h2><p>Consulta las alertas corregidas y los expedientes que has registrado.</p></div>
+    <div class="tabs2"><button type="button" data-hm="alertas" class="on">Alertas corregidas</button><button type="button" data-hm="reportes">Expedientes registrados</button></div>
     <div id="draHistBar">
       <div class="search-bar-row">
         <input type="search" id="qDraHist" placeholder="🔍 Buscar expediente, formulario o persona">
@@ -400,11 +400,11 @@
   <button data-dratab="historial"><b data-ic="check"></b>Historial</button>
   <button data-act="settings"><b data-ic="gear"></b>Ajustes</button>
 </nav>
-<button type="button" id="fabDra" aria-label="Nuevo reporte" title="Registrar reporte"><span data-ic="plus"></span></button>
+<button type="button" id="fabDra" aria-label="Registro de expedientes" title="Registro de expedientes"><span data-ic="plus"></span></button>
 </div>
 <div id="printArea"></div>
-<script src="app.js?v=3.5"></script>
+<script src="app.js?v=3.6"></script>
 <script src="forms.js?v=2.4"></script>
-<script src="settings.js?v=3.5"></script>
+<script src="settings.js?v=3.6"></script>
 </body>
 </html>

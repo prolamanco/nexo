@@ -1,9 +1,17 @@
 {
-  "version": "3.5",
+  "version": "3.6",
   "date": "2026-11-30",
   "maintenance": false,
   "maintenanceMsg": "Estamos realizando mejoras en nexo. Volveremos en unos minutos.",
   "changelog": [
+    {
+      "version": "3.6",
+      "date": "30 nov 2026",
+      "title": "Registro de expedientes",
+      "items": [
+        "Actualizado el nombre de «Registrar reporte» a «Registro de expedientes» y «Expedientes registrados» en formularios, historial y botones."
+      ]
+    },
     {
       "version": "3.5",
       "date": "30 nov 2026",
@@ -11,7 +19,7 @@
       "items": [
         "Nuevos controles para ordenar por fecha, hora, expediente (orden alfabético y numérico), persona o formulario en Alertas e Historial.",
         "Filtros rápidos por expediente, rango o fecha exacta, estado y asistente/creador para ubicar registros en segundos (para Asistentes y Dra. Lilliam).",
-        "Modo Lista compacta / Cuadrícula ahora disponible también para la Dra. Lilliam en Alertas pendientes, Alertas corregidas y Reportes enviados."
+        "Modo Lista compacta / Cuadrícula ahora disponible también para la Dra. Lilliam en Alertas pendientes, Alertas corregidas y Expedientes registrados."
       ]
     },
     {

@@ -56,9 +56,10 @@ $("#bInst").onclick=async()=>{if(!dp)return;dp.prompt();await dp.userChoice;dp=n
 if(/iphone|ipad|ipod/i.test(navigator.userAgent)&&!(matchMedia("(display-mode: standalone)").matches||navigator.standalone)&&!localStorage.getItem("ms_ios"))$("#iosTip").hidden=false;
 $("#iosX").onclick=()=>{$("#iosTip").hidden=true;localStorage.setItem("ms_ios","1")};
 // ---- Versionado, Actualizaciones (PWA) y Modo Mantenimiento ----
-const APP_VERSION = "3.5";
+const APP_VERSION = "3.6";
 const CHANGELOG_FALLBACK = [
-  { version: "3.5", date: "30 nov 2026", title: "Filtros Inteligentes, Ordenamiento y Lista para Dra. Lilliam", items: ["Nuevos controles para ordenar por fecha, hora, expediente (orden alfabético y numérico), persona o formulario en Alertas e Historial.", "Filtros rápidos por expediente, rango o fecha exacta, estado y asistente/creador para ubicar registros en segundos (para Asistentes y Dra. Lilliam).", "Modo Lista compacta / Cuadrícula ahora disponible también para la Dra. Lilliam en Alertas pendientes, Alertas corregidas y Reportes enviados."] },
+  { version: "3.6", date: "30 nov 2026", title: "Registro de expedientes", items: ["Actualizado el nombre de «Registrar reporte» a «Registro de expedientes» y «Expedientes registrados» en formularios, historial y botones."] },
+  { version: "3.5", date: "30 nov 2026", title: "Filtros Inteligentes, Ordenamiento y Lista para Dra. Lilliam", items: ["Nuevos controles para ordenar por fecha, hora, expediente (orden alfabético y numérico), persona o formulario en Alertas e Historial.", "Filtros rápidos por expediente, rango o fecha exacta, estado y asistente/creador para ubicar registros en segundos (para Asistentes y Dra. Lilliam).", "Modo Lista compacta / Cuadrícula ahora disponible también para la Dra. Lilliam en Alertas pendientes, Alertas corregidas y Expedientes registrados."] },
   { version: "3.4", date: "24 nov 2026", title: "Centro de Actualizaciones y Modo Mantenimiento", items: ["Nuevo aviso flotante discreto cuando hay una versión nueva disponible, con botón «Actualizar» sin perder tu trabajo.", "Nueva sección en Ajustes → «Actualizaciones y novedades» con historial de cambios (¿Qué hay de nuevo?) y botón manual para actualizar.", "Control remoto de Modo Mantenimiento desde Ajustes y Google Sheets, con acceso de prueba privado para el administrador.", "Service Worker optimizado para cargar siempre los últimos cambios cuando hay conexión."] },
   { version: "3.3", date: "24 nov 2026", title: "Mayor Fluidez, Lista a Ancho Completo y Vista Investigadora", items: ["Lista compacta corregida a ancho completo en Alertas e Historial, con encabezados alineados en una sola fila.", "Animaciones y desplazamientos optimizados para responder al instante en PC y celular.", "Botones Exportar CSV y PDF visibles únicamente en Alertas, Avance e Historial.", "Ocultado el panel de acceso rápido de asistentes en la vista de la Dra. Lilliam."] },
   { version: "3.2", date: "24 nov 2026", title: "Estabilidad en PC, Calendario y Carrusel de Alertas", items: ["Corregida la carga inmediata en pantallas grandes sin necesidad de redimensionar la ventana.", "Calendario de Visitas a ancho completo en escritorio y ocultado del buscador donde no corresponde.", "Soporte de vista Lista/Cuadrícula y búsqueda dentro de Historial → Alertas, con modal interactivo."] },
@@ -379,7 +380,7 @@ document.querySelectorAll("[name=est]").forEach(r=>r.onchange=()=>{$("#forms").h
 $("#fDra").onsubmit=async e=>{e.preventDefault();const est=document.querySelector("[name=est]:checked").value,act=est==="Activo";
 const fm=act?[...document.querySelectorAll("[name=fm]:checked")].map(x=>x.value):["[Cambio de Estado: "+est+"]"];
 if(!fm.length)return toast("Selecciona al menos un formulario","err");
-const ex=$("#exp").value.trim().toUpperCase();if(DB.some(r=>r.expediente===ex&&r.estado==="Pendiente")&&!confirm("Ya hay un reporte pendiente del expediente "+ex+". ¿Enviar otro de todos modos?"))return;
+const ex=$("#exp").value.trim().toUpperCase();if(DB.some(r=>r.expediente===ex&&r.estado==="Pendiente")&&!confirm("Ya hay un registro pendiente del expediente "+ex+". ¿Registrar otro de todos modos?"))return;
 const cal=$("#cal").checked,cm=$("#calMail").value.trim().toLowerCase();
 if(cal){if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cm))return toast("Escribe tu correo para recibir el evento","err");
 if(!$("#llegada").value&&!(act&&$("#fecha").value))return toast("Elige al menos una fecha para el calendario","err");localStorage.setItem("ms_dmail",cm)}
@@ -410,7 +411,7 @@ const b=$("#send");b.disabled=true;b.textContent="Enviando…";
         // ----------------------------------------
         
         toast(ok?"✓ Registro enviado y confirmado en la hoja":"No se pudo confirmar el envío. Revisa la conexión e inténtalo de nuevo",ok?"":"err");
-        if(ok){$("#fDra").reset();$("#forms").hidden=false;$("#exp").focus()}b.disabled=false;b.textContent="Enviar registro"};
+        if(ok){$("#fDra").reset();$("#forms").hidden=false;$("#exp").focus()}b.disabled=false;b.textContent="Registrar expediente"};
 
 function chk(r){return r.completos?"":'<p class="mu s"><span class="tag co">⚠ Formularios incompletos</span></p>'}
 function trk(r,edit){if(!/^(Pendiente|Completado)$/.test(r.estado))return"";return[["bd","Base de datos"],["rc","RedCap"]].map(([k,nm])=>{const e=r[k+"E"],p=r[k+"R"];return edit?`<div class="trk"><b>${nm}</b><select data-a="s" data-k="${k}" data-id="${esc(r.id)}">${["Sin iniciar","En proceso","Finalizado"].map(o=>`<option${o===e?" selected":""}>${o}</option>`).join("")}</select><input type="text" placeholder="¿Quién lo hace?" value="${esc(p)}" data-a="w" data-k="${k}" data-id="${esc(r.id)}"></div>`:`<p class="mu s">${nm}: <b>${e}</b>${p?" · "+esc(p):""}</p>`}).join("")}
@@ -2119,7 +2120,7 @@ function renderCarouselSlide(animated = false){
   if(!item){ closeAsisCarousel(); return; }
   
   const titleEl = document.getElementById("asisCarouselTitle");
-  if(titleEl) titleEl.textContent = asisCarouselKind === "al" ? `Alerta · ${item.expediente || ""}` : asisCarouselKind === "rep" ? `Reporte · ${item.expediente || ""}` : `Exp. ${item.expediente || ""}`;
+  if(titleEl) titleEl.textContent = asisCarouselKind === "al" ? `Alerta · ${item.expediente || ""}` : asisCarouselKind === "rep" ? `Expediente · ${item.expediente || ""}` : `Exp. ${item.expediente || ""}`;
   
   const counterEl = document.getElementById("asisCarouselCounter");
   if(counterEl){
