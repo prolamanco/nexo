@@ -137,7 +137,7 @@ function leadingCode(val){
   return m?m[1]:"";
 }
 
-async function buildFilledC1Pdf(x, templateOverride){
+async function buildFilledC1PdfTemplate(x, templateOverride){
   if(!window.PDFLib) throw new Error("pdf-lib no cargado");
   const rawBytes = templateOverride || await getC1TemplateBytes();
   const pdfDoc = await window.PDFLib.PDFDocument.load(rawBytes);
@@ -410,7 +410,409 @@ async function buildFilledC1Pdf(x, templateOverride){
   const filename = `Cuestionario1_${safeIp}${a.P2 ? "_" + a.P2 : ""}.pdf`;
   return { bytes, filename, expediente: a.P1 || "Sin_IP" };
 }
+
+// ===== MOTOR OPCIÓN 2: PDF GENERADO CORREGIDO (CON ENCABEZADO UCR-INISA, MARCA DE AGUA Y PIE DE PÁGINA) =====
+const PDF_MODE_KEY = "nexo_pdf_mode";
+function getPdfMode(){ try { return localStorage.getItem(PDF_MODE_KEY) === "template" ? "template" : "custom"; } catch(e){ return "custom"; } }
+function setPdfMode(m){ try { localStorage.setItem(PDF_MODE_KEY, m === "template" ? "template" : "custom"); } catch(e){} }
+
+const PDF_LABEL_FIX = {
+  A3: { label: "Nacionalidad", opts: ["1. Costarricense", "2. Extranjera"] },
+  A7: { opts: ["1. Sí", "2. No"] },
+  A9: { opts: ["1. Ama de casa", "2. Trabajo técnico", "3. Trabajo profesional", "4. Estudiante", "5. Trabajo independiente", "6. Otro", "9. NS/NR"] },
+  A13: { label: "Todas las personas que viven en su hogar, ¿comparten un mismo presupuesto?", opts: ["1. Sí", "2. No", "9. NS/NR"] },
+  A14: { label: "La vivienda se encuentra sobre una calle pavimentada", opts: ["1. Sí", "2. No"] },
+  A15: { label: "La vivienda en la que usted vive es", opts: ["1. ¿Es propia totalmente pagada?", "2. ¿Es propia pagando a plazos?", "3. ¿Es alquilada?", "4. Otra (cedida, prestada)", "5. ¿Está en precario?", "6. Otro material (zinc, adobe)", "9. NS/NR"] },
+  B4: { label: "Mencione cuáles enfermedades" },
+  C1: { label: "¿Cuáles tiempos de comida al día realiza? (Puede marcar más de una opción)" },
+  C2: { label: "Piense en el almuerzo: ¿usted incluye con mucha frecuencia en esta comida…?" },
+  C3: { label: "Piense en la cena: ¿usted incluye con mucha frecuencia en esta comida…?" },
+  C4: { label: "Y hablando de los alimentos que consume entre comidas: ¿consume usted…?" },
+  C6: { label: "¿Cuáles tiempos de comida al día realiza fuera de casa? (Puede marcar más de una opción)" },
+  C7: { label: "Cuando consume alimentos preparados fuera de casa, ¿qué tipo consume con mayor frecuencia? (Puede marcar más de una opción)" },
+  C8: { label: "¿Cuál es la principal razón para consumir alimentos preparados fuera de su hogar? (Puede marcar más de una opción)" }
+};
+
+function winAnsiSafe(s){
+  return String(s ?? "")
+    .replace(/[\r\n]+/g, " ")
+    .replace(/[✓✔]/g, "X")
+    .replace(/→/g, "->")
+    .replace(/[“”]/g, '"')
+    .replace(/[‘’]/g, "'")
+    .replace(/…/g, "...")
+    .replace(/[^\x20-\xFF]/g, " ")
+    .trim();
+}
+
+function wrapLines(txt, f, size, maxW){
+  const s = winAnsiSafe(txt);
+  if(!s) return [""];
+  const words = s.split(/\s+/), out = [];
+  let line = "";
+  for(const w of words){
+    const test = line ? (line + " " + w) : w;
+    if(f.widthOfTextAtSize(test, size) <= maxW) line = test;
+    else {
+      if(line) out.push(line);
+      line = w;
+    }
+  }
+  if(line) out.push(line);
+  return out.length ? out : [""];
+}
+
+async function buildFilledC1PdfCustom(x, templateOverride){
+  if(!window.PDFLib) throw new Error("pdf-lib no cargado");
+  const { PDFDocument, StandardFonts, rgb, degrees } = window.PDFLib;
+  const pdfDoc = await PDFDocument.create();
+  const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
+  const bold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+  const a = x.ans || {};
+  const ip = winAnsiSafe(a.P1 || "");
+
+  let headerStrip = null;
+  try {
+    const rawTpl = templateOverride || await getC1TemplateBytes().catch(() => null);
+    if(rawTpl){
+      const tplDoc = await PDFDocument.load(rawTpl);
+      const tplPages = tplDoc.getPages();
+      const tplHdr = tplPages[5] || tplPages[0];
+      if(tplHdr && tplHdr.node && tplHdr.node.Contents()){
+        const { width: tw, height: th } = tplHdr.getSize();
+        headerStrip = await pdfDoc.embedPage(tplHdr, { left: 0, bottom: Math.max(0, th - 84), right: tw, top: th });
+      }
+    }
+  } catch(e){ headerStrip = null; }
+
+  const W = 612, H = 792, ML = 54, MR = 54, CW = W - ML - MR; // CW = 504
+  const FOOTER_LIMIT = 56;
+  const black = rgb(0.10, 0.12, 0.15);
+  const muted = rgb(0.38, 0.41, 0.46);
+  const ink = rgb(0.06, 0.14, 0.42);
+  const borderCol = rgb(0.18, 0.20, 0.23);
+  const subRule = rgb(0.84, 0.86, 0.88);
+  const secFill = rgb(0.95, 0.96, 0.97);
+  const wmColor = rgb(0.86, 0.88, 0.90);
+
+  const createdPages = [];
+  const paintChrome = (pg, pageNum) => {
+    // 1. Marca de agua diagonal sutil en cada página
+    pg.drawText("UCR  ·  INISA  ·  CONFIDENCIAL", {
+      x: 132, y: 295, size: 26, font: bold, color: wmColor, rotate: degrees(34), opacity: 0.55
+    });
+    pg.drawText("Proyecto Composición Corporal  ·  Cuestionario No. 1", {
+      x: 150, y: 268, size: 12, font, color: wmColor, rotate: degrees(34), opacity: 0.55
+    });
+
+    // 2. Encabezado oficial UCR + INISA (recortado del machote o fallback vectorial)
+    if(headerStrip){
+      pg.drawPage(headerStrip, { x: 0, y: H - 84, width: W, height: 84 });
+    } else {
+      pg.drawText("UNIVERSIDAD DE COSTA RICA", { x: ML, y: H - 42, size: 11, font: bold, color: black });
+      pg.drawText("INISA", { x: 290, y: H - 42, size: 15, font: bold, color: black });
+      pg.drawText("Instituto de Investigaciones en Salud", { x: 345, y: H - 40, size: 9, font, color: muted });
+      pg.drawLine({ start: { x: ML, y: H - 56 }, end: { x: W - MR, y: H - 56 }, thickness: 0.8, color: rgb(0.15, 0.55, 0.78) });
+    }
+
+    // 3. Banner de proyecto
+    if(pageNum === 1){
+      const b1 = "PROYECTO: Composición corporal de mujeres embarazadas y sus hijos en Costa Rica utilizando como indicadores la";
+      const b2 = "antropometría, la bioimpedancia y el método de agua deuterada para la valoración del estado nutricional de los participantes";
+      const w1 = font.widthOfTextAtSize(b1, 7.6), w2 = font.widthOfTextAtSize(b2, 7.6);
+      pg.drawText(b1, { x: (W - w1) / 2, y: H - 102, size: 7.6, font, color: black });
+      pg.drawText(b2, { x: (W - w2) / 2, y: H - 112, size: 7.6, font, color: black });
+    } else {
+      const b1 = "PROYECTO: Composición corporal de mujeres embarazadas y sus hijos en Costa Rica utilizando como indicadores la";
+      const b2 = "antropometría, la bioimpedancia y el método de agua deuterada para la valoración del estado";
+      const b3prefix = "nutricional de los participantes. CUESTIONARIO No.1 A LA MUJER EMBARAZADA. IP:";
+      const w1 = font.widthOfTextAtSize(b1, 7.5), w2 = font.widthOfTextAtSize(b2, 7.5);
+      pg.drawText(b1, { x: (W - w1) / 2, y: H - 99, size: 7.5, font, color: black });
+      pg.drawText(b2, { x: (W - w2) / 2, y: H - 109, size: 7.5, font, color: black });
+      const ipShown = ip || "________________";
+      const prefixW = font.widthOfTextAtSize(b3prefix, 7.5) + 3;
+      const total3 = prefixW + bold.widthOfTextAtSize(ipShown, 7.8);
+      const sx = (W - total3) / 2;
+      pg.drawText(b3prefix, { x: sx, y: H - 119, size: 7.5, font, color: black });
+      pg.drawText(ipShown, { x: sx + prefixW, y: H - 119, size: 7.8, font: bold, color: ip ? ink : black });
+    }
+  };
+
+  const newPage = () => {
+    const pg = pdfDoc.addPage([W, H]);
+    createdPages.push(pg);
+    paintChrome(pg, createdPages.length);
+    return pg;
+  };
+
+  const drawBox = (pg, bx, by, checked) => {
+    pg.drawRectangle({ x: bx, y: by, width: 8.5, height: 8.5, borderWidth: 0.75, borderColor: borderCol });
+    if(checked){
+      pg.drawText("X", { x: bx + 1.4, y: by + 1.2, size: 8, font: bold, color: ink });
+    }
+  };
+
+  const drawFitText = (pg, txt, tx, ty, maxW, size = 8.4, useBold = false, col = ink) => {
+    const s = winAnsiSafe(txt);
+    if(!s) return;
+    const f = useBold ? bold : font;
+    let sz = size;
+    while(sz > 6.2 && f.widthOfTextAtSize(s, sz) > maxW) sz -= 0.35;
+    let out = s;
+    while(out.length > 3 && f.widthOfTextAtSize(out, sz) > maxW) out = out.slice(0, -2) + "...";
+    pg.drawText(out, { x: tx, y: ty, size: sz, font: f, color: col });
+  };
+
+  // ===== PÁGINA 1: PORTADA Y DATOS DE ENTREVISTA =====
+  const p1 = newPage();
+  const title1 = "CUESTIONARIO No.1 A LA MUJER EMBARAZADA";
+  p1.drawText(title1, { x: (W - bold.widthOfTextAtSize(title1, 11.2)) / 2, y: H - 150, size: 11.2, font: bold, color: black });
+
+  const drawP1Field = (code, label, val, yLine) => {
+    p1.drawText(code, { x: 112, y: yLine, size: 9.8, font, color: black });
+    p1.drawText(label, { x: 138, y: yLine, size: 9.8, font, color: black });
+    p1.drawLine({ start: { x: 294, y: yLine - 2 }, end: { x: 460, y: yLine - 2 }, thickness: 0.75, color: borderCol });
+    if(val) drawFitText(p1, val, 298, yLine + 1, 158, 9.6, code === "P1.", ink);
+  };
+
+  drawP1Field("P1.", "Identificador participante", ip, 588);
+  drawP1Field("P2", "Fecha de la entrevista", fmtFechaEs(a.P2), 564);
+  drawP1Field("P3", "Hora de inicio", a.P3 || "", 540);
+
+  p1.drawText("P4", { x: 112, y: 516, size: 9.8, font, color: black });
+  p1.drawText("Lugar de entrevista", { x: 138, y: 516, size: 9.8, font, color: black });
+  const p4c = leadingCode(a.P4);
+  [
+    ["1", "Casa de habitación......................", 516],
+    ["2", "Consultorio médico....................", 495],
+    ["3", "Lugar de trabajo.......................", 474],
+    ["4", "INISA........................................", 453]
+  ].forEach(([code, lbl, yy]) => {
+    p1.drawText(lbl, { x: 294, y: yy, size: 9.8, font, color: black });
+    p1.drawText(code, { x: 454, y: yy, size: 9.8, font: p4c === code ? bold : font, color: p4c === code ? ink : black });
+    drawBox(p1, 470, yy - 1, p4c === code);
+  });
+
+  drawP1Field("P5", "Entrevistador (a)", a.P5 || "", 425);
+
+  const intro = "Estimada participante, muchas gracias por aceptar participar en este proyecto. Se le solicita su colaboración para responder a las siguientes preguntas; la información recolectada será utilizada de manera confidencial y exclusivamente para fines académicos y de esta investigación. Este formulario tomará alrededor de 45 minutos a 1 hora responderla. No hay respuestas correctas ni incorrectas, todas serán de gran aporte para este proceso. Esta entrevista es completamente voluntaria, tiene el derecho de no responder alguna pregunta si así lo considera, simplemente avisa y continúas con la próxima pregunta, o bien, puede retirarse en el momento que lo desee. En caso de no comprender la pregunta, consulte a quien lo entrevista. Agradecemos de antemano su tiempo y colaboración.";
+  const introLines = wrapLines(intro, font, 9.4, 444);
+  introLines.forEach((ln, idx) => {
+    p1.drawText(ln, { x: 84, y: 378 - idx * 14.5, size: 9.4, font, color: black });
+  });
+
+  // ===== PÁGINAS 2+: TABLAS DE SECCIONES A, B Y C SIN CORTAR PREGUNTAS =====
+  let pg = newPage();
+  let curY = H - 140;
+  const COL_ID = 32, COL_Q = 152, COL_A = CW - COL_ID - COL_Q; // 32 + 152 + 320 = 504
+  const X_ID = ML, X_Q = ML + COL_ID, X_A = X_Q + COL_Q;
+
+  const ensureSpace = (neededH) => {
+    if(curY - neededH < FOOTER_LIMIT){
+      pg = newPage();
+      curY = H - 140;
+    }
+  };
+
+  const drawSectionBar = (title) => {
+    const barH = 21;
+    ensureSpace(barH + 42); // Garantiza encabezado unido a la primera fila
+    pg.drawRectangle({ x: ML, y: curY - barH, width: CW, height: barH, color: secFill, borderColor: borderCol, borderWidth: 0.75 });
+    pg.drawText(winAnsiSafe(title).toUpperCase(), { x: ML + 8, y: curY - 14.5, size: 9.2, font: bold, color: black });
+    curY -= barH;
+  };
+
+  const rowPadV = 5.5, qLineH = 10.2, optLineH = 11.8;
+
+  for(const sec of S.slice(1)){
+    drawSectionBar(sec[0]);
+    for(const q of sec[1]){
+      const [id, rawLabel, type, rawOpts, extraLbl] = q;
+      const fix = PDF_LABEL_FIX[id] || {};
+      const qText = fix.label || rawLabel;
+      const opts = fix.opts || rawOpts;
+      const val = a[id];
+      const extraVal = winAnsiSafe(a[id + "_x"] || "");
+
+      const qLines = wrapLines(qText, font, 8.2, COL_Q - 10);
+      const qNeedH = qLines.length * qLineH + rowPadV * 2;
+
+      // Calcular contenido de celda respuesta según tipo
+      let aNeedH = 22;
+      let cellPlan = null;
+
+      if(type === "s" || type === "m"){
+        const selectedArr = Array.isArray(val) ? val : (val ? [val] : []);
+        const selectedCodes = new Set(selectedArr.map(leadingCode).filter(Boolean));
+        // Decidir si cabe en 1 fila horizontal (<=3 opciones cortas) o 2 columnas o 1 columna
+        const totalSingleW = opts.reduce((s, o) => s + font.widthOfTextAtSize(winAnsiSafe(o), 8.1) + 22, 0);
+        if(opts.length <= 3 && totalSingleW <= COL_A - 12 && !extraLbl){
+          aNeedH = 22;
+          cellPlan = { mode: "inline", opts, selectedCodes };
+        } else {
+          const maxOptW = Math.max(...opts.map(o => font.widthOfTextAtSize(winAnsiSafe(o), 8.0)));
+          const useTwoCols = opts.length >= 6 && opts.length <= 9 && maxOptW <= (COL_A / 2 - 20) && id !== "A15" && id !== "A16" && id !== "C6";
+          if(useTwoCols){
+            const rows = Math.ceil(opts.length / 2);
+            const extraH = (extraLbl && (extraVal || id === "A8" || id === "A9")) ? 17 : 0;
+            aNeedH = rows * optLineH + extraH + rowPadV * 2;
+            cellPlan = { mode: "cols2", opts, selectedCodes, extraVal, extraLbl };
+          } else {
+            const wrappedOpts = opts.map(o => ({ raw: o, code: leadingCode(o), lines: wrapLines(o, font, 8.0, COL_A - 28) }));
+            const linesSum = wrappedOpts.reduce((acc, item) => acc + item.lines.length * 10.6 + 1.8, 0);
+            const extraH = (extraLbl && (extraVal || id === "A8" || id === "A9" || id === "A18" || id === "A19" || id === "B5" || id === "C1" || id === "C6" || id === "C7" || id === "C8")) ? 17 : 0;
+            aNeedH = linesSum + extraH + rowPadV * 2;
+            cellPlan = { mode: "stack", wrappedOpts, selectedCodes, extraVal, extraLbl };
+          }
+        }
+      } else if(type === "g"){
+        const items = opts.map(f => ({ field: f, val: winAnsiSafe(val?.[f] || "") }));
+        const extraLines = (extraLbl && extraVal) ? 1 : 0;
+        aNeedH = (items.length + extraLines) * 13 + rowPadV * 2;
+        cellPlan = { mode: "group", items, extraVal, extraLbl };
+      } else if(type === "y"){
+        const items = opts.map(f => {
+          const altKey = (id === "B8" && f === "Consumo de drogas" && val?.["Consumía drogas"]) ? "Consumía drogas" : f;
+          const v = val?.[f] || val?.[altKey] || "";
+          return { field: f, lines: wrapLines(f, font, 8.0, 178), ans: v };
+        });
+        const itemsH = items.reduce((s, it) => s + Math.max(13, it.lines.length * 10 + 3.5), 0);
+        const extraH = (extraLbl && extraVal) ? 14 : 0;
+        aNeedH = itemsH + extraH + rowPadV * 2;
+        cellPlan = { mode: "yn", items, extraVal, extraLbl };
+      } else {
+        let shown = winAnsiSafe(val || "");
+        if(type === "d") shown = fmtFechaEs(val);
+        const vLines = wrapLines(shown || (sk(q, a) ? "(No aplica)" : "—"), font, 8.4, COL_A - 16);
+        aNeedH = vLines.length * 11.2 + rowPadV * 2;
+        cellPlan = { mode: "text", vLines, isEmpty: !shown };
+      }
+
+      const rowH = Math.max(22, qNeedH, aNeedH);
+      ensureSpace(rowH);
+
+      // Dibujar cajas de la fila (ID | Pregunta | Respuesta)
+      const rowBottom = curY - rowH;
+      pg.drawRectangle({ x: X_ID, y: rowBottom, width: COL_ID, height: rowH, borderWidth: 0.65, borderColor: borderCol });
+      pg.drawRectangle({ x: X_Q, y: rowBottom, width: COL_Q, height: rowH, borderWidth: 0.65, borderColor: borderCol });
+      pg.drawRectangle({ x: X_A, y: rowBottom, width: COL_A, height: rowH, borderWidth: 0.65, borderColor: borderCol });
+
+      // ID y Pregunta
+      pg.drawText(id, { x: X_ID + 5, y: curY - 13, size: 8.3, font: bold, color: black });
+      qLines.forEach((ln, li) => {
+        pg.drawText(ln, { x: X_Q + 5, y: curY - 12.5 - li * qLineH, size: 8.2, font, color: black });
+      });
+
+      // Contenido de Respuesta
+      const ax0 = X_A + 6;
+      let ay = curY - 12.5;
+      if(cellPlan.mode === "inline"){
+        let cx = ax0;
+        for(const o of cellPlan.opts){
+          const code = leadingCode(o);
+          const isSel = cellPlan.selectedCodes.has(code);
+          const txt = winAnsiSafe(o);
+          drawBox(pg, cx, ay - 1, isSel);
+          pg.drawText(txt, { x: cx + 12, y: ay, size: 8.1, font: isSel ? bold : font, color: isSel ? ink : black });
+          cx += font.widthOfTextAtSize(txt, 8.1) + 24;
+        }
+      } else if(cellPlan.mode === "cols2"){
+        const halfW = (COL_A - 12) / 2;
+        const rows = Math.ceil(cellPlan.opts.length / 2);
+        cellPlan.opts.forEach((o, idx) => {
+          const colIdx = idx < rows ? 0 : 1;
+          const rowIdx = idx < rows ? idx : idx - rows;
+          const ox = ax0 + colIdx * halfW;
+          const oy = ay - rowIdx * optLineH;
+          const isSel = cellPlan.selectedCodes.has(leadingCode(o));
+          drawBox(pg, ox, oy - 1, isSel);
+          drawFitText(pg, o, ox + 12, oy, halfW - 16, 8.0, isSel, isSel ? ink : black);
+        });
+        if(cellPlan.extraVal){
+          const ey = ay - rows * optLineH - 1;
+          drawFitText(pg, `${winAnsiSafe(cellPlan.extraLbl)}: ${cellPlan.extraVal}`, ax0, ey, COL_A - 14, 7.9, true, ink);
+        }
+      } else if(cellPlan.mode === "stack"){
+        let oy = ay;
+        for(const item of cellPlan.wrappedOpts){
+          const isSel = cellPlan.selectedCodes.has(item.code);
+          drawBox(pg, ax0, oy - 1, isSel);
+          item.lines.forEach((ln, li) => {
+            pg.drawText(ln, { x: ax0 + 12, y: oy - li * 10.6, size: 8.0, font: isSel ? bold : font, color: isSel ? ink : black });
+          });
+          oy -= item.lines.length * 10.6 + 1.8;
+        }
+        if(cellPlan.extraVal){
+          drawFitText(pg, `${winAnsiSafe(cellPlan.extraLbl)}: ${cellPlan.extraVal}`, ax0 + 12, oy - 2, COL_A - 22, 7.9, true, ink);
+        }
+      } else if(cellPlan.mode === "group"){
+        let gy = ay;
+        cellPlan.items.forEach((it, idx) => {
+          if(idx > 0) pg.drawLine({ start: { x: X_A, y: gy + 9.5 }, end: { x: X_A + COL_A, y: gy + 9.5 }, thickness: 0.4, color: subRule });
+          const lblTxt = winAnsiSafe(it.field) + ":";
+          pg.drawText(lblTxt, { x: ax0, y: gy, size: 8.1, font: bold, color: black });
+          const valX = ax0 + bold.widthOfTextAtSize(lblTxt, 8.1) + 6;
+          drawFitText(pg, it.val || "—", valX, gy, COL_A - (valX - X_A) - 8, 8.2, false, it.val ? ink : muted);
+          gy -= 13;
+        });
+        if(cellPlan.extraVal){
+          drawFitText(pg, `Nota: ${cellPlan.extraVal}`, ax0, gy, COL_A - 14, 7.9, true, ink);
+        }
+      } else if(cellPlan.mode === "yn"){
+        let yy = ay;
+        cellPlan.items.forEach((it, idx) => {
+          if(idx > 0) pg.drawLine({ start: { x: X_A, y: yy + 9.5 }, end: { x: X_A + COL_A, y: yy + 9.5 }, thickness: 0.4, color: subRule });
+          it.lines.forEach((ln, li) => {
+            pg.drawText(ln, { x: ax0, y: yy - li * 10, size: 8.0, font, color: black });
+          });
+          const xSi = X_A + 202, xNo = X_A + 260;
+          const isSi = it.ans === "Sí", isNo = it.ans === "No";
+          drawBox(pg, xSi, yy - 1, isSi);
+          pg.drawText("1. Sí", { x: xSi + 11.5, y: yy, size: 8.0, font: isSi ? bold : font, color: isSi ? ink : black });
+          drawBox(pg, xNo, yy - 1, isNo);
+          pg.drawText("2. No", { x: xNo + 11.5, y: yy, size: 8.0, font: isNo ? bold : font, color: isNo ? ink : black });
+          yy -= Math.max(13, it.lines.length * 10 + 3.5);
+        });
+        if(cellPlan.extraVal){
+          drawFitText(pg, `${winAnsiSafe(cellPlan.extraLbl)}: ${cellPlan.extraVal}`, ax0, yy, COL_A - 14, 7.9, true, ink);
+        }
+      } else {
+        cellPlan.vLines.forEach((ln, li) => {
+          pg.drawText(ln, { x: ax0, y: ay - li * 11.2, size: 8.4, font, color: cellPlan.isEmpty ? muted : ink });
+        });
+      }
+
+      curY -= rowH;
+    }
+  }
+
+  // ===== PIE DE PÁGINA OFICIAL + PAGINACIÓN EN TODAS LAS HOJAS =====
+  const totalPages = createdPages.length;
+  createdPages.forEach((pageItem, idx) => {
+    pageItem.drawLine({ start: { x: ML, y: 42 }, end: { x: W - MR, y: 42 }, thickness: 0.7, color: borderCol });
+    pageItem.drawText("Teléfono: 2511-2150 / 2511-2136  |  https://www.inisa.ucr.ac.cr  |  inisa@ucr.ac.cr", {
+      x: ML, y: 28, size: 7.8, font, color: black
+    });
+    const pgStr = `Página ${idx + 1} de ${totalPages}`;
+    pageItem.drawText(pgStr, {
+      x: W - MR - bold.widthOfTextAtSize(pgStr, 8), y: 28, size: 8, font: bold, color: black
+    });
+  });
+
+  const bytes = await pdfDoc.save();
+  const safeIp = String(a.P1 || "sin-IP").replace(/[^A-Za-z0-9_-]+/g, "-");
+  const filename = `Cuestionario1_${safeIp}${a.P2 ? "_" + a.P2 : ""}.pdf`;
+  return { bytes, filename, expediente: a.P1 || "Sin_IP" };
+}
+
+async function buildFilledC1Pdf(x, templateOverride){
+  return getPdfMode() === "template"
+    ? buildFilledC1PdfTemplate(x, templateOverride)
+    : buildFilledC1PdfCustom(x, templateOverride);
+}
 window.__buildC1Pdf = buildFilledC1Pdf;
+window.__buildC1PdfCustom = buildFilledC1PdfCustom;
+window.__buildC1PdfTemplate = buildFilledC1PdfTemplate;
 
 function bytesToBase64(u8){
   let bin = "";
@@ -465,11 +867,11 @@ const lst=()=>{const l=ld().sort((a,b)=>b.ts-a.ts);return l.length?l.map(x=>`<di
 
 if(!document.getElementById("printArea")) document.body.insertAdjacentHTML("beforeend",'<div id="printArea"></div>');
 const vf=document.createElement("section");vf.id="vForm";vf.hidden=true;$("#vDra").after(vf);
-const menuHTML=()=>`<div class="card hero"><h2>Formularios</h2><p>Piloto: se rellena sobre el machote PDF oficial UCR-INISA y se guarda privado en Google Drive.</p></div>
+const menuHTML=()=>{const pm=getPdfMode();return `<div class="card hero"><h2>Formularios</h2><p>Piloto: llena el Cuestionario No.1 y guárdalo en PDF o privado en Google Drive.</p></div>
 <div class="card"><b>1. Elige la visita</b><div class="vpick">${G.map((g,i)=>`<button type="button" class="ghost${fv===i?" on":""}" data-v="${i}"${i?" disabled":""}>${esc(g[0])}${i?" · pronto":""}</button>`).join("")}</div></div>
-${fv===0?`<div class="card"><b>2. Elige el formulario</b><button type="button" class="btn" id="newF" style="margin-top:10px">Nuevo Cuestionario No. 1</button></div>`:""}
+${fv===0?`<div class="card"><b>2. Elige el formulario</b><div style="margin-top:10px"><span class="mu s">Diseño del PDF a generar:</span><div class="vpick" style="margin-top:6px"><button type="button" class="ghost${pm==="custom"?" on":""}" data-pdfmode="custom">Corregido (Nuevo)</button><button type="button" class="ghost${pm==="template"?" on":""}" data-pdfmode="template">Machote original (2023)</button></div><p class="mu s" style="margin-top:6px">${pm==="custom"?"Genera el documento con encabezado UCR-INISA, marca de agua, pie de página y C8 múltiple sin cortes.":"Estampa las respuestas directamente sobre el PDF original de abril 2023."}</p></div><button type="button" class="btn" id="newF" style="margin-top:12px">Nuevo Cuestionario No. 1</button></div>`:""}
 <div class="card"><b>Guardados en este dispositivo</b><p class="mu s" style="margin:4px 0 8px">Por seguridad clínica, los borradores locales se limpian al cerrar sesión. Guarda tu PDF en Google Drive al terminar.</p><div class="flist">${lst()}</div></div>
-<button type="button" class="ghost" id="fExit" style="width:100%">‹ Volver a Registrar expediente</button>`;
+<button type="button" class="ghost" id="fExit" style="width:100%">‹ Volver a Registrar expediente</button>`};
 
 function menu(){vf.innerHTML=menuHTML();}
 
@@ -481,6 +883,7 @@ function fill(){const a=cur.ans;vf.innerHTML=`<div class="card hero"><h2>Cuestio
 vf.onclick=async e=>{const t=e.target.closest("button");if(!t)return;
   if(t.id==="fExit"){vf.hidden=true;$("#vDra").hidden=false}
   else if(t.dataset.v!=null){fv=+t.dataset.v;menu()}
+  else if(t.dataset.pdfmode){setPdfMode(t.dataset.pdfmode);menu()}
   else if(t.id==="newF"){cur={id:"F-"+Date.now(),ts:Date.now(),done:false,ans:{P2:new Date().toISOString().slice(0,10)}};fill();scrollTo({top:0,behavior:"smooth"})}
   else if(t.dataset.o){cur=ld().find(x=>x.id===t.dataset.o);if(cur){fill();scrollTo({top:0,behavior:"smooth"})}}
   else if(t.dataset.p){const item=ld().find(x=>x.id===t.dataset.p);if(item)await pdf(item,"download");}

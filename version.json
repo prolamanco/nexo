@@ -1,9 +1,17 @@
 {
-  "version": "4.2",
+  "version": "4.3",
   "date": "2026-12-03",
   "maintenance": false,
   "maintenanceMsg": "Estamos realizando mejoras en nexo. Volveremos en unos minutos.",
   "changelog": [
+    {
+      "version": "4.3",
+      "date": "3 dic 2026",
+      "title": "Cuestionario No. 1: PDF Corregido (Opción 2) + Respaldo Machote",
+      "items": [
+        "Nuevo generador PDF oficial UCR-INISA con marca de agua, encabezado, pie de página, correcciones de redacción, C8 opción múltiple sin cortes de página y selector rápido en Formularios."
+      ]
+    },
     {
       "version": "4.2",
       "date": "3 dic 2026",
