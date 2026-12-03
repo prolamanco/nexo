@@ -871,7 +871,7 @@ const menuHTML=()=>{const pm=getPdfMode();return `<div class="card hero"><h2>For
 <div class="card"><b>1. Elige la visita</b><div class="vpick">${G.map((g,i)=>`<button type="button" class="ghost${fv===i?" on":""}" data-v="${i}"${i?" disabled":""}>${esc(g[0])}${i?" · pronto":""}</button>`).join("")}</div></div>
 ${fv===0?`<div class="card"><b>2. Elige el formulario</b><div style="margin-top:10px"><span class="mu s">Diseño del PDF a generar:</span><div class="vpick" style="margin-top:6px"><button type="button" class="ghost${pm==="custom"?" on":""}" data-pdfmode="custom">Corregido (Nuevo)</button><button type="button" class="ghost${pm==="template"?" on":""}" data-pdfmode="template">Machote original (2023)</button></div><p class="mu s" style="margin-top:6px">${pm==="custom"?"Genera el documento con encabezado UCR-INISA, marca de agua, pie de página y C8 múltiple sin cortes.":"Estampa las respuestas directamente sobre el PDF original de abril 2023."}</p></div><button type="button" class="btn" id="newF" style="margin-top:12px">Nuevo Cuestionario No. 1</button></div>`:""}
 <div class="card"><b>Guardados en este dispositivo</b><p class="mu s" style="margin:4px 0 8px">Por seguridad clínica, los borradores locales se limpian al cerrar sesión. Guarda tu PDF en Google Drive al terminar.</p><div class="flist">${lst()}</div></div>
-<button type="button" class="ghost" id="fExit" style="width:100%">‹ Volver a Registrar expediente</button>`};
+<button type="button" class="ghost" id="fExit" style="width:100%">‹ Volver</button>`};
 
 function menu(){vf.innerHTML=menuHTML();}
 
@@ -881,7 +881,7 @@ function fill(){const a=cur.ans;vf.innerHTML=`<div class="card hero"><h2>Cuestio
 <div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="ghost" id="fBack">‹ Volver</button><span class="sp"></span><button type="button" class="ghost" id="fPdf">Descargar PDF</button><button type="button" class="ghost" id="fDrive">☁ Guardar en Drive</button><button type="button" class="btn" id="fEnd" style="width:auto;padding:12px 20px">Finalizar y Guardar</button></div>`;prog();if(window.enhanceAllSelects)enhanceAllSelects(vf);}
 
 vf.onclick=async e=>{const t=e.target.closest("button");if(!t)return;
-  if(t.id==="fExit"){vf.hidden=true;$("#vDra").hidden=false}
+  if(t.id==="fExit"){vf.hidden=true;if(typeof applyDraTab==="function")applyDraTab();else $("#vDra").hidden=false}
   else if(t.dataset.v!=null){fv=+t.dataset.v;menu()}
   else if(t.dataset.pdfmode){setPdfMode(t.dataset.pdfmode);menu()}
   else if(t.id==="newF"){cur={id:"F-"+Date.now(),ts:Date.now(),done:false,ans:{P2:new Date().toISOString().slice(0,10)}};fill();scrollTo({top:0,behavior:"smooth"})}
@@ -889,10 +889,10 @@ vf.onclick=async e=>{const t=e.target.closest("button");if(!t)return;
   else if(t.dataset.p){const item=ld().find(x=>x.id===t.dataset.p);if(item)await pdf(item,"download");}
   else if(t.dataset.up){const item=ld().find(x=>x.id===t.dataset.up);if(item){t.disabled=true;await pdf(item,"cloud");t.disabled=false;}}
   else if(t.dataset.d){if(confirm("¿Borrar este borrador guardado?")){sv(ld().filter(x=>x.id!==t.dataset.d));menu()}}
-  else if(t.id==="fBack"){save(prog());menu()}
-  else if(t.id==="fPdf"){save(prog());await pdf(cur,"download");}
-  else if(t.id==="fDrive"){save(prog());t.disabled=true;await pdf(cur,"cloud");t.disabled=false;}
-  else if(t.id==="fEnd"){const a=prog(),miss=Q.filter(q=>!q[5]&&!sk(q,a)&&!ok(q,a));
+  else if(t.id==="fBack"){clearTimeout(tm);save(prog());menu()}
+  else if(t.id==="fPdf"){clearTimeout(tm);save(prog());await pdf(cur,"download");}
+  else if(t.id==="fDrive"){clearTimeout(tm);save(prog());t.disabled=true;await pdf(cur,"cloud");t.disabled=false;}
+  else if(t.id==="fEnd"){clearTimeout(tm);const a=prog(),miss=Q.filter(q=>!q[5]&&!sk(q,a)&&!ok(q,a));
     if(miss.length){const q=miss[0],el=vf.querySelector(`[data-q="${q[0]}"]`);el.closest("details").open=true;el.classList.add("miss");el.scrollIntoView({behavior:"smooth",block:"center"});return toast(`Faltan ${miss.length} respuestas (empezando por ${q[0]})`,"err")}
     save(a,true);
     t.disabled=true;
@@ -902,8 +902,14 @@ vf.onclick=async e=>{const t=e.target.closest("button");if(!t)return;
     toast("✓ Cuestionario completado");menu();
   }
 };
-const onC=()=>{const a=prog();const b2=vf.querySelector('[data-q="B2"]');if(b2)b2.hidden=sk(["B2"],a);$("#fs").textContent="Guardando…";clearTimeout(tm);tm=setTimeout(()=>{save(a);$("#fs").textContent="Guardado"},350)};
+const onC=()=>{if(!$("#fBody"))return;const a=prog();const b2=vf.querySelector('[data-q="B2"]');if(b2)b2.hidden=sk(["B2"],a);const fsEl=$("#fs");if(fsEl)fsEl.textContent="Guardando…";clearTimeout(tm);tm=setTimeout(()=>{save(a);const fsDone=$("#fs");if(fsDone)fsDone.textContent="Guardado"},350)};
 vf.oninput=onC;vf.onchange=onC;
-$("#vDra .hero").insertAdjacentHTML("afterend",`<button type="button" class="card fcard" id="openForms"><div><b>Llenar formulario</b> <span class="tag co">Piloto</span><p class="mu">Elige la visita, rellena el Cuestionario No.1 oficial y guárdalo en Google Drive o PDF.</p></div><span class="sp"></span><span class="chev" style="transform:rotate(-90deg)">${ic("chev")}</span></button>`);
-$("#openForms").onclick=()=>{if(window.closeSet)closeSet();$("#vDra").hidden=true;vf.hidden=false;menu();scrollTo({top:0,behavior:"smooth"})};
+window.openDraForms=()=>{
+  if(window.closeDraDial)closeDraDial();
+  if(window.closeSet)closeSet();
+  ["#vDra","#vAlertas","#vHist","#vAvance","#vCalDra"].forEach(s=>{const el=$(s);if(el)el.hidden=true;});
+  document.querySelectorAll("[data-dratab]").forEach(b=>b.classList.remove("on"));
+  if($("#fabDra"))$("#fabDra").classList.add("on");
+  vf.hidden=false;menu();scrollTo({top:0,behavior:"smooth"});
+};
 })();

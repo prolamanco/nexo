@@ -268,8 +268,24 @@ body nav button.on b{background:none;transform:none}
 #fabNew:active,#fabDra:active{transform:scale(.9)}
 #fabDra.on{box-shadow:0 0 0 4px color-mix(in srgb,var(--pr) 28%,transparent),0 12px 28px -6px color-mix(in srgb,var(--pr) 65%,transparent)}
 #nav:not([hidden])+#fabNew,#navDra:not([hidden])+#fabDra{display:grid}
-@media(max-width:819px){body nav{padding:4px 5px}#fabNew,#fabDra{right:max(4vw,calc((100vw - 440px)/2));bottom:calc(12px + env(safe-area-inset-bottom) + var(--navH,62px) + 12px)}}
-@media(min-width:820px){body nav{width:68px;padding:5px 4px}#fabNew,#fabDra{right:28px;bottom:28px;top:auto;z-index:99}}
+#fabDra.is-open svg{transform:rotate(45deg)}
+.nx-dial-backdrop{position:fixed;inset:0;z-index:96;background:rgba(15,23,42,.22);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);animation:fadeIn .2s ease-out both}
+.nx-dial-backdrop[hidden]{display:none!important}
+.nx-dra-dial{position:fixed;z-index:98;display:flex;flex-direction:column;align-items:flex-end;gap:10px;max-width:calc(100vw - 28px);animation:nxDialIn .26s cubic-bezier(.16,1,.3,1) both}
+.nx-dra-dial[hidden]{display:none!important}
+@keyframes nxDialIn{from{opacity:0;transform:translateY(14px) scale(.94)}to{opacity:1;transform:none}}
+.nx-dial-item{display:flex;align-items:center;gap:12px;padding:11px 12px 11px 16px;border-radius:22px;background:color-mix(in srgb,var(--sf) 88%,transparent);backdrop-filter:blur(24px) saturate(1.8);-webkit-backdrop-filter:blur(24px) saturate(1.8);border:1px solid color-mix(in srgb,var(--bd) 70%,transparent);box-shadow:0 18px 40px -12px #0f172a3a,inset 0 1px 0 #ffffff55;color:var(--tx);text-align:right;cursor:pointer;transition:transform .2s var(--spring),box-shadow .2s,border-color .2s}
+.nx-dial-item:hover{transform:translateY(-2px) scale(1.01);border-color:color-mix(in srgb,var(--pr) 42%,transparent);box-shadow:0 22px 44px -12px #0f172a45,inset 0 1px 0 #ffffff66}
+.nx-dial-item:active{transform:scale(.97)}
+.nx-dial-tx{min-width:0}
+.nx-dial-tx b{display:block;font-size:14px;font-weight:800;line-height:1.25}
+.nx-dial-tx small{display:block;font-size:11.5px;color:var(--mu);margin-top:2px;line-height:1.25}
+.nx-dial-ico{width:40px;height:40px;border-radius:14px;display:grid;place-items:center;flex:none;color:#fff;box-shadow:0 8px 18px -6px rgba(0,0,0,.28)}
+.nx-dial-ico svg{width:20px;height:20px}
+.nx-dial-ico.is-alert{background:linear-gradient(135deg,var(--pr),var(--fu))}
+.nx-dial-ico.is-form{background:linear-gradient(135deg,#16a34a,#0d9488)}
+@media(max-width:819px){body nav{padding:4px 5px}#fabNew,#fabDra{right:max(4vw,calc((100vw - 440px)/2));bottom:calc(12px + env(safe-area-inset-bottom) + var(--navH,62px) + 12px)}#fabDra.is-open{z-index:99}.nx-dra-dial{right:max(4vw,calc((100vw - 440px)/2));bottom:calc(12px + env(safe-area-inset-bottom) + var(--navH,62px) + 78px)}}
+@media(min-width:820px){body nav{width:68px;padding:5px 4px}#fabNew,#fabDra{right:28px;bottom:28px;top:auto;z-index:99}.nx-dra-dial{right:28px;bottom:94px}}
 
 /* ===== Micro-interacciones y onda al tocar (Ripple) ===== */
 .rpl-h{position:relative;overflow:hidden}
@@ -347,7 +363,7 @@ body #alertForm.out{animation:frmDownD .34s cubic-bezier(.4,0,1,1) forwards}
 .fbhead h3{margin:0 0 6px;font-size:20px}
 .l-link{background:none;border:0;color:var(--pr);font-size:13px;font-weight:700;cursor:pointer;margin-top:14px;padding:6px 10px;border-radius:10px;display:inline-block}
 .l-link:hover{background:var(--soft)}
-body:has(#vSet:not([hidden])) #fabNew{display:none!important}
+body:has(#vSet:not([hidden])) #fabNew,body:has(#vSet:not([hidden])) #fabDra{display:none!important}
 
 /* ===== Calendario Interactivo Glassmorphism (Estilo iOS / One UI Video) ===== */
 #list:has(.cal-shell){display:block!important}
@@ -3686,7 +3702,7 @@ section[hidden] {
 
 /* Estilos de Impresión Limpios para Guardar en PDF */
 @media print {
-  nav, #nav, #navDra, header, .desk-kpi-row, .desk-sidebar-right, .btn-view-mode, .btn-filter-toggle, .nx-filter-backdrop, .nx-filter-panel, .nx-select-menu, .nx-picker-menu, #draAlBar, #draHistBar, #fabNew, #fabDra, #bMenu, .search-bar-row, #stats, .tabs2, #asisCarouselModal, .ag-fab-pencil, .ag-active-pill, .ag-dial-items, .ag-dial-backdrop, .chat-launcher-card {
+  nav, #nav, #navDra, header, .desk-kpi-row, .desk-sidebar-right, .btn-view-mode, .btn-filter-toggle, .nx-filter-backdrop, .nx-filter-panel, .nx-select-menu, .nx-picker-menu, .nx-dial-backdrop, .nx-dra-dial, #draAlBar, #draHistBar, #fabNew, #fabDra, #bMenu, .search-bar-row, #stats, .tabs2, #asisCarouselModal, .ag-fab-pencil, .ag-active-pill, .ag-dial-items, .ag-dial-backdrop, .chat-launcher-card {
     display: none !important;
   }
   body::before {

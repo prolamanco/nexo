@@ -58,8 +58,9 @@ $("#bInst").onclick=async()=>{if(!dp)return;dp.prompt();await dp.userChoice;dp=n
 if(/iphone|ipad|ipod/i.test(navigator.userAgent)&&!(matchMedia("(display-mode: standalone)").matches||navigator.standalone)&&!localStorage.getItem("ms_ios"))$("#iosTip").hidden=false;
 $("#iosX").onclick=()=>{$("#iosTip").hidden=true;localStorage.setItem("ms_ios","1")};
 // ---- Versionado, Actualizaciones (PWA) y Modo Mantenimiento ----
-const APP_VERSION = "4.3";
+const APP_VERSION = "4.4";
 const CHANGELOG_FALLBACK = [
+  { version: "4.4", date: "3 dic 2026", title: "Botón + con 2 Opciones Independientes para la Dra.", items: ["Al tocar el botón + en la vista de la Dra. Lilliam ahora se despliegan 2 opciones separadas: «Crear alerta / Registrar expediente» y «Llenar formulario (Piloto)», sin mezclar ambos en la misma pantalla."] },
   { version: "4.3", date: "3 dic 2026", title: "Cuestionario No. 1: PDF Corregido (Opción 2) + Respaldo Machote", items: ["Nuevo generador PDF oficial UCR-INISA con marca de agua, encabezado, pie de página, correcciones de redacción, C8 opción múltiple sin cortes de página y selector rápido en Formularios."] },
   { version: "4.2", date: "3 dic 2026", title: "Cuestionario No. 1: C8 Opción Múltiple", items: ["La pregunta C8 (razón para consumir alimentos preparados fuera del hogar) ahora permite marcar más de una opción tanto en pantalla como sobre el machote PDF oficial."] },
   { version: "4.1", date: "3 dic 2026", title: "Selector Rápido de Año y Mes en Calendarios", items: ["Ahora puedes tocar directamente el Mes o el Año en cualquier selector de fecha (incluyendo Fecha de nacimiento) para elegir rápidamente entre años y meses."] },
@@ -351,14 +352,37 @@ function view(){
 let histMode="alertas";
 function histUI(){document.querySelectorAll("[data-hm]").forEach(b=>b.classList.toggle("on",b.dataset.hm===histMode));$("#histAlerts").hidden=histMode!=="alertas";$("#recent").hidden=histMode!=="reportes";if(typeof closeFilterPanel==="function")closeFilterPanel();if(role==="dra"&&draTab==="historial"){if(histMode==="reportes")renderRecent();else renderAlerts()}}
 document.querySelectorAll("[data-hm]").forEach(b=>b.onclick=()=>{histMode=b.dataset.hm;sigAlert="";sigRecent="";if(FILTER_STATE&&FILTER_STATE.draHist)FILTER_STATE.draHist.author="";histUI()});
-function applyDraTab(){if(role!=="dra")return;if(typeof closeFilterPanel==="function")closeFilterPanel();setTimeout(renderAvDra,0);setTimeout(renderCalDra,0);
+function openDraDial(){
+  if(role!=="dra")return;
+  if(typeof closeFilterPanel==="function")closeFilterPanel();
+  const d=$("#nxDraDial"),bd=$("#nxDraDialBackdrop"),fab=$("#fabDra");
+  if(bd)bd.hidden=false;
+  if(d)d.hidden=false;
+  if(fab){fab.classList.add("is-open");fab.setAttribute("aria-expanded","true");}
+}
+function closeDraDial(){
+  const d=$("#nxDraDial"),bd=$("#nxDraDialBackdrop"),fab=$("#fabDra");
+  if(d)d.hidden=true;
+  if(bd)bd.hidden=true;
+  if(fab){fab.classList.remove("is-open");fab.setAttribute("aria-expanded","false");}
+}
+function toggleDraDial(){
+  const d=$("#nxDraDial");
+  if(!d||d.hidden)openDraDial();else closeDraDial();
+}
+window.closeDraDial=closeDraDial;
+function applyDraTab(){if(role!=="dra")return;closeDraDial();if(typeof closeFilterPanel==="function")closeFilterPanel();setTimeout(renderAvDra,0);setTimeout(renderCalDra,0);
+const vfEl=document.getElementById("vForm");if(vfEl)vfEl.hidden=true;
 document.querySelectorAll("[data-dratab]").forEach(b=>b.classList.toggle("on",b.dataset.dratab===draTab));
 if($("#fabDra"))$("#fabDra").classList.toggle("on",draTab==="reportes");
 $("#vDra").hidden=draTab!=="reportes";$("#vAlertas").hidden=draTab!=="alertas";$("#vHist").hidden=draTab!=="historial";$("#vAvance").hidden=draTab!=="avance";if($("#vCalDra"))$("#vCalDra").hidden=draTab!=="visitas";$("#alertForm").hidden=true;$("#alT").hidden=false;$("#alertsList").hidden=false;if($("#draAlBar"))$("#draAlBar").hidden=(role!=="dra");
 if(draTab==="alertas"){$("#alH").textContent="Alertas de corrección";$("#alP").textContent="Solicitudes de los asistentes por atender.";$("#alT").textContent="Pendientes de corregir"}
 updateViewModeUI();histUI();if(typeof updateDesktopChrome==="function")updateDesktopChrome();window.scrollTo({top:0,behavior:"smooth"})}
 document.querySelectorAll("[data-dratab]").forEach(b=>b.onclick=()=>{draTab=b.dataset.dratab;sigAlert="";sigRecent="";applyDraTab();renderAlerts();loadAlerts()});
-if($("#fabDra"))$("#fabDra").onclick=()=>{if(window.closeSet)window.closeSet();draTab="reportes";applyDraTab()};
+if($("#fabDra"))$("#fabDra").onclick=e=>{e.stopPropagation();toggleDraDial()};
+if($("#nxDraDialBackdrop"))$("#nxDraDialBackdrop").onclick=closeDraDial;
+if($("#btnDraOptReport"))$("#btnDraOptReport").onclick=()=>{closeDraDial();if(window.closeSet)window.closeSet();draTab="reportes";applyDraTab()};
+if($("#btnDraOptForm"))$("#btnDraOptForm").onclick=()=>{closeDraDial();if(typeof window.openDraForms==="function")window.openDraForms()};
 
 // ---- Preferencias de notificaciones y correo ----
 function mailUI(){const m=localStorage.getItem("ms_mail")||"";$("#mailIn").value=m;$("#calOpt").checked=localStorage.getItem("ms_cal")==="1";$("#assistantMailOpt").checked=localStorage.getItem("ms_mail_enabled")!=="0";$("#mailStatus").textContent=m?"Correo guardado: "+m:"Agrega tu correo para recibir avisos y usarlo en invitaciones de calendario."}
@@ -3146,6 +3170,7 @@ window.addEventListener("resize", () => {
 });
 window.addEventListener("keydown",(e)=>{
   if(e.key==="Escape"){
+    if($("#nxDraDial")&&!$("#nxDraDial").hidden){closeDraDial();return;}
     if(activePickerState){closeNxPickerMenu();return;}
     if(activeSelectState){closeNxSelectMenu();return;}
     if(activeFilterScope){closeFilterPanel();return;}

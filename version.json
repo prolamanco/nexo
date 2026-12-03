@@ -1,9 +1,17 @@
 {
-  "version": "4.3",
+  "version": "4.4",
   "date": "2026-12-03",
   "maintenance": false,
   "maintenanceMsg": "Estamos realizando mejoras en nexo. Volveremos en unos minutos.",
   "changelog": [
+    {
+      "version": "4.4",
+      "date": "3 dic 2026",
+      "title": "Botón + con 2 Opciones Independientes para la Dra.",
+      "items": [
+        "Al tocar el botón + en la vista de la Dra. Lilliam ahora se despliegan 2 opciones separadas: «Crear alerta / Registrar expediente» y «Llenar formulario (Piloto)», sin mezclar ambos en la misma pantalla."
+      ]
+    },
     {
       "version": "4.3",
       "date": "3 dic 2026",
