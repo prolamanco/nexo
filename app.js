@@ -58,8 +58,9 @@ $("#bInst").onclick=async()=>{if(!dp)return;dp.prompt();await dp.userChoice;dp=n
 if(/iphone|ipad|ipod/i.test(navigator.userAgent)&&!(matchMedia("(display-mode: standalone)").matches||navigator.standalone)&&!localStorage.getItem("ms_ios"))$("#iosTip").hidden=false;
 $("#iosX").onclick=()=>{$("#iosTip").hidden=true;localStorage.setItem("ms_ios","1")};
 // ---- Versionado, Actualizaciones (PWA) y Modo Mantenimiento ----
-const APP_VERSION = "4.1";
+const APP_VERSION = "4.2";
 const CHANGELOG_FALLBACK = [
+  { version: "4.2", date: "3 dic 2026", title: "Cuestionario No. 1: C8 Opción Múltiple", items: ["La pregunta C8 (razón para consumir alimentos preparados fuera del hogar) ahora permite marcar más de una opción tanto en pantalla como sobre el machote PDF oficial."] },
   { version: "4.1", date: "3 dic 2026", title: "Selector Rápido de Año y Mes en Calendarios", items: ["Ahora puedes tocar directamente el Mes o el Año en cualquier selector de fecha (incluyendo Fecha de nacimiento) para elegir rápidamente entre años y meses."] },
   { version: "4.0", date: "3 dic 2026", title: "Seguridad Clínica, Respaldos en Drive y Machote PDF Oficial (Cuestionario 1)", items: ["Seguridad reforzada: PIN de mantenimiento validado únicamente en servidor, correos sin texto clínico expuesto, cierre automático por inactividad (20 min), limpieza al cerrar sesión y auditoría de descargas/PDF.", "Copias de seguridad externas en Google Drive (manual desde Ajustes para la Dra. Lilliam y programable diaria automática con retención de 30 copias).", "Cuestionario No. 1 completo (Piloto) ahora rellena directamente encima del machote PDF oficial UCR-INISA y permite descargarlo o guardarlo privado en Google Drive."] },
   { version: "3.9", date: "3 dic 2026", title: "Filtros Centrados en PC y Selectores Integrados de Fecha, Hora y Expediente", items: ["En PC, el panel de Ordenar y filtrar ahora aparece centrado en pantalla sobre un fondo suavemente difuminado.", "Nuevo selector Liquid Glass integrado para Fecha (calendario mensual), Hora (selectores rápidos + hora y minutos) y selección de Expediente al programar visitas."] },

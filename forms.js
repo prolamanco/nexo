@@ -49,7 +49,7 @@ const S=[
     ["C5","¿Con qué frecuencia durante la semana consume alimentos preparados fuera de casa?","s",["0. Ninguna","1. 1 o 2 veces a la semana","2. 3 o 4 veces a la semana","3. 5 o 6 veces a la semana","4. 7 o 8 veces a la semana","5. Más de 8 veces a la semana","6. NS/NR"]],
     ["C6","¿Cuáles tiempos de comida al día realiza fuera de casa? (puede marcar más de una)","m",["0. Ninguno","1. Desayuno","2. Merienda de media mañana","3. Almuerzo","4. Merienda de media tarde","5. Cena","6. Otro (especifique)","7. NS/NR"],"Si es otro, especifique"],
     ["C7","Cuando consume alimentos preparados fuera de casa, ¿qué tipo consume con mayor frecuencia? (puede marcar más de una)","m",["1. Comida tradicional costarricense","2. Pizza","3. Pastas","4. Pollo asado","5. Pollo frito","6. Tacos","7. Hamburguesa","8. Empanadas","9. Papas fritas","10. Otro (especifique)","11. NS/NR"],"Si es otro, especifique"],
-    ["C8","¿Cuál es la principal razón para consumir alimentos preparados fuera de su hogar?","s",["1. Ninguna, siempre cocino en casa","2. Disponibilidad de alimentos ya listos para consumir","3. Tiempo","4. Cansancio","5. Trabajo","6. Estrés","7. Ocio","8. Otro (especifique)","9. NS/NR"],"Si es otro, especifique"]
+    ["C8","¿Cuál es la principal razón para consumir alimentos preparados fuera de su hogar? (puede marcar más de una)","m",["1. Ninguna, siempre cocino en casa","2. Disponibilidad de alimentos ya listos para consumir","3. Tiempo","4. Cansancio","5. Trabajo","6. Estrés","7. Ocio","8. Otro (especifique)","9. NS/NR"],"Si es otro, especifique"]
   ]]
 ];
 
@@ -61,7 +61,7 @@ const sk=(q,a)=>q[0]==="B2"&&/^(2|9)/.test(a.B1||"");
 const ok=(q,a)=>{
   const v=a[q[0]],t=q[2];
   if(q[5]||sk(q,a))return true;
-  if(t==="m")return(v||[]).length>0;
+  if(t==="m")return Array.isArray(v)?v.length>0:!!String(v??"").trim();
   if(t==="g")return q[3].every(f=>String(v?.[f]??"").trim())||/ns\/?nr/i.test(String(a[q[0]+"_x"]||""));
   if(t==="y")return q[3].every(f=>v?.[f]);
   return!!String(v??"").trim();
@@ -76,7 +76,7 @@ const save=(a,done)=>{
 const ctl=(q,a)=>{
   const[id,,t,o,x]=q,v=a[id];
   let h="";
-  if(t==="s"||t==="m")h=o.map(op=>`<label class="opt"><input type="${t==="s"?"radio":"checkbox"}" name="${id}" value="${esc(op)}"${(t==="s"?v===op:(v||[]).includes(op))?" checked":""}><span>${esc(op)}</span></label>`).join("");
+  if(t==="s"||t==="m"){const mv=Array.isArray(v)?v:(v?[v]:[]);h=o.map(op=>`<label class="opt"><input type="${t==="s"?"radio":"checkbox"}" name="${id}" value="${esc(op)}"${(t==="s"?v===op:mv.includes(op))?" checked":""}><span>${esc(op)}</span></label>`).join("");}
   else if(t==="g")h=o.map(f=>`<input type="${id==="B6"?"text":"text"}" ${id==="B6"?'inputmode="text" ':""}data-g="${id}" data-f="${esc(f)}" placeholder="${esc(f)}" value="${esc(v?.[f]||"")}" style="margin-top:8px">`).join("");
   else if(t==="y")h=o.map(f=>{
     const altKey = (id==="B8" && f==="Consumo de drogas" && v?.["Consumía drogas"]) ? "Consumía drogas" : f;
@@ -109,7 +109,7 @@ const prog=()=>{
 };
 const at=(q,a)=>{
   const v=a[q[0]],t=q[2];let r;
-  if(t==="m")r=(v||[]).map(esc).join(", ");
+  if(t==="m")r=(Array.isArray(v)?v:(v?[v]:[])).map(esc).join(", ");
   else if(t==="g")r=q[3].map(f=>`${esc(f)}: ${esc(v?.[f]||"—")}`).join(" · ");
   else if(t==="y")r=q[3].map(f=>`${esc(f)}: ${esc(v?.[f]||"—")}`).join("<br>");
   else r=esc(v||"");
@@ -392,13 +392,18 @@ async function buildFilledC1Pdf(x, templateOverride){
   });
   if(a.C7_x) put(4, a.C7_x, 412, 171, 95, 7.5);
 
-  const c8c = leadingCode(a.C8);
+  const c8Arr = Array.isArray(a.C8) ? a.C8 : (a.C8 ? [a.C8] : []);
   const c8Y = { "1":147, "2":131, "3":111.5, "4":99.5, "5":87.5, "6":75.5, "7":63.5, "8":51.5 };
-  if(c8Y[c8c] !== undefined) markX(4, 519, c8Y[c8c]);
+  let c8Has9 = false;
+  c8Arr.forEach(v => {
+    const c = leadingCode(v);
+    if(c8Y[c] !== undefined) markX(4, 519, c8Y[c]);
+    if(c === "9") c8Has9 = true;
+  });
   if(a.C8_x) put(4, a.C8_x, 412, 51.5, 95, 7.5);
 
   // ===== PÁGINA 6: C8 opción 9 =====
-  if(c8c === "9") markX(5, 519, 637.5);
+  if(c8Has9) markX(5, 519, 637.5);
 
   const bytes = await pdfDoc.save();
   const safeIp = String(a.P1 || "sin-IP").replace(/[^A-Za-z0-9_-]+/g, "-");

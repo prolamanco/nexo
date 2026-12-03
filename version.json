@@ -1,9 +1,17 @@
 {
-  "version": "4.1",
+  "version": "4.2",
   "date": "2026-12-03",
   "maintenance": false,
   "maintenanceMsg": "Estamos realizando mejoras en nexo. Volveremos en unos minutos.",
   "changelog": [
+    {
+      "version": "4.2",
+      "date": "3 dic 2026",
+      "title": "Cuestionario No. 1: C8 Opción Múltiple",
+      "items": [
+        "La pregunta C8 (razón para consumir alimentos preparados fuera del hogar) ahora permite marcar más de una opción tanto en pantalla como sobre el machote PDF oficial."
+      ]
+    },
     {
       "version": "4.1",
       "date": "3 dic 2026",
