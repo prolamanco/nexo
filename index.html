@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="icon" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="styles.css?v=3.7">
+<link rel="stylesheet" href="styles.css?v=3.8">
 </head>
 <body>
 <div id="toast"></div>
@@ -237,7 +237,6 @@
         <span class="view-ico-list" data-ic="list"></span>
       </button>
     </div>
-    <div class="filter-bar" id="asisFilterBar" hidden></div>
     <div class="tabs2" id="hsTabs" hidden><button type="button" data-hs="exp" class="on">Expedientes</button><button type="button" data-hs="al">Alertas</button></div>
     <div id="list"></div><div id="asAlerts" hidden></div>
   </section>
@@ -255,7 +254,6 @@
           <span class="view-ico-list" data-ic="list"></span>
         </button>
       </div>
-      <div class="filter-bar" id="draHistFilterBar" hidden></div>
     </div>
     <div id="histAlerts"></div><div id="recent" hidden></div>
   </section>
@@ -289,7 +287,6 @@
           <span class="view-ico-list" data-ic="list"></span>
         </button>
       </div>
-      <div class="filter-bar" id="draAlFilterBar" hidden></div>
     </div>
     <div id="alertsList"></div>
   </section>
@@ -402,9 +399,12 @@
 </nav>
 <button type="button" id="fabDra" aria-label="Registrar expediente" title="Registrar expediente"><span data-ic="plus"></span></button>
 </div>
+<div id="nxFilterBackdrop" class="nx-filter-backdrop" hidden></div>
+<div id="nxFilterPanel" class="nx-filter-panel" hidden role="dialog" aria-modal="true" aria-label="Ordenar y filtrar"></div>
+<div id="nxSelectMenu" class="nx-select-menu" hidden role="listbox"></div>
 <div id="printArea"></div>
-<script src="app.js?v=3.7"></script>
+<script src="app.js?v=3.8"></script>
 <script src="forms.js?v=2.4"></script>
-<script src="settings.js?v=3.7"></script>
+<script src="settings.js?v=3.8"></script>
 </body>
 </html>

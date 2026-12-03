@@ -12,10 +12,12 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 let role=localStorage.getItem("ms_role"),DB=[],ALERTS=[],ALERT_PREFS={enabled:false,email:""},tab="alertas",draTab="reportes",loaded=false,sig="",sigRecent="",sigAlert="",sigAvDra="",sigCalDra="",timer=null;
 let lastDeskSig="",asisViewMode=localStorage.getItem("ms_asis_view_mode")||"list",asisCarouselList=[],asisAlertList=[],draReportList=[],asisCarouselIdx=0,isCarouselOpen=false,asisCarouselKind="exp";
 let FILTER_STATE={
-  asis:{open:false,sort:"date-desc",exp:"",dateRange:"",dateExact:"",status:"",author:""},
-  draAl:{open:false,sort:"date-desc",exp:"",dateRange:"",dateExact:"",status:"",author:""},
-  draHist:{open:false,sort:"date-desc",exp:"",dateRange:"",dateExact:"",status:"",author:""}
+  asis:{open:false,sort:"date-desc",exp:"",form:"",dateRange:"",dateExact:"",status:"",author:"",adv:""},
+  draAl:{open:false,sort:"date-desc",exp:"",form:"",dateRange:"",dateExact:"",status:"",author:"",adv:""},
+  draHist:{open:false,sort:"date-desc",exp:"",form:"",dateRange:"",dateExact:"",status:"",author:"",adv:""}
 };
+let activeFilterScope=null;
+const FILTER_CACHE={};
 let TOK=localStorage.getItem("ms_tok")||"",ME=null;try{ME=JSON.parse(localStorage.getItem("ms_me")||"null")}catch(e){}
 
 function toast(m,t){const d=document.createElement("div");if(t==="err")d.className="err";d.textContent=m;$("#toast").appendChild(d);setTimeout(()=>d.remove(),4000)}
@@ -56,8 +58,9 @@ $("#bInst").onclick=async()=>{if(!dp)return;dp.prompt();await dp.userChoice;dp=n
 if(/iphone|ipad|ipod/i.test(navigator.userAgent)&&!(matchMedia("(display-mode: standalone)").matches||navigator.standalone)&&!localStorage.getItem("ms_ios"))$("#iosTip").hidden=false;
 $("#iosX").onclick=()=>{$("#iosTip").hidden=true;localStorage.setItem("ms_ios","1")};
 // ---- Versionado, Actualizaciones (PWA) y Modo Mantenimiento ----
-const APP_VERSION = "3.7";
+const APP_VERSION = "3.8";
 const CHANGELOG_FALLBACK = [
+  { version: "3.8", date: "3 dic 2026", title: "Filtros en Panel, Selectores Liquid Glass y Calendario Limpio", items: ["En celular los filtros emergen desde abajo como hoja parcial deslizable; en PC flotan con animación tipo gota de agua desde el botón de filtros.", "Filtros más específicos: formulario exacto, avance BD/RedCap, creador/asistente, chips de periodo rápido y día exacto.", "Todos los menús desplegables de la app (filtros, calendario, tarjetas y ajustes) ahora tienen diseño integrado Liquid Glass.", "Calendario en PC más limpio (sin resumen KPI arriba en Visitas) y sin barra horizontal en Próximas Visitas.", "Al elegir «Finalizó» al registrar expediente, ahora se marcan automáticamente los formularios de la 4ª visita."] },
   { version: "3.7", date: "30 nov 2026", title: "Registrar expediente y caché HTML mejorada", items: ["Ajustado el título principal y botones a «Registrar expediente».", "Mejora en el Service Worker para evitar que el navegador muestre un index.html viejo tras actualizar."] },
   { version: "3.6", date: "30 nov 2026", title: "Registro de expedientes", items: ["Actualizado el nombre de «Registrar reporte» a «Registrar expediente» y «Expedientes registrados» en formularios, historial y botones."] },
   { version: "3.5", date: "30 nov 2026", title: "Filtros Inteligentes, Ordenamiento y Lista para Dra. Lilliam", items: ["Nuevos controles para ordenar por fecha, hora, expediente (orden alfabético y numérico), persona o formulario en Alertas e Historial.", "Filtros rápidos por expediente, rango o fecha exacta, estado y asistente/creador para ubicar registros en segundos (para Asistentes y Dra. Lilliam).", "Modo Lista compacta / Cuadrícula ahora disponible también para la Dra. Lilliam en Alertas pendientes, Alertas corregidas y Expedientes registrados."] },
@@ -342,9 +345,9 @@ function view(){
   if(role==="dra"){loadAlertPrefs();applyDraTab()}
 } 
 let histMode="alertas";
-function histUI(){document.querySelectorAll("[data-hm]").forEach(b=>b.classList.toggle("on",b.dataset.hm===histMode));$("#histAlerts").hidden=histMode!=="alertas";$("#recent").hidden=histMode!=="reportes";const hb=$("#draHistFilterBar");if(hb)hb.dataset.barSig="";if(role==="dra"&&draTab==="historial"){if(histMode==="reportes")renderRecent();else renderAlerts()}}
+function histUI(){document.querySelectorAll("[data-hm]").forEach(b=>b.classList.toggle("on",b.dataset.hm===histMode));$("#histAlerts").hidden=histMode!=="alertas";$("#recent").hidden=histMode!=="reportes";if(typeof closeFilterPanel==="function")closeFilterPanel();if(role==="dra"&&draTab==="historial"){if(histMode==="reportes")renderRecent();else renderAlerts()}}
 document.querySelectorAll("[data-hm]").forEach(b=>b.onclick=()=>{histMode=b.dataset.hm;sigAlert="";sigRecent="";if(FILTER_STATE&&FILTER_STATE.draHist)FILTER_STATE.draHist.author="";histUI()});
-function applyDraTab(){if(role!=="dra")return;setTimeout(renderAvDra,0);setTimeout(renderCalDra,0);
+function applyDraTab(){if(role!=="dra")return;if(typeof closeFilterPanel==="function")closeFilterPanel();setTimeout(renderAvDra,0);setTimeout(renderCalDra,0);
 document.querySelectorAll("[data-dratab]").forEach(b=>b.classList.toggle("on",b.dataset.dratab===draTab));
 if($("#fabDra"))$("#fabDra").classList.toggle("on",draTab==="reportes");
 $("#vDra").hidden=draTab!=="reportes";$("#vAlertas").hidden=draTab!=="alertas";$("#vHist").hidden=draTab!=="historial";$("#vAvance").hidden=draTab!=="avance";if($("#vCalDra"))$("#vCalDra").hidden=draTab!=="visitas";$("#alertForm").hidden=true;$("#alT").hidden=false;$("#alertsList").hidden=false;if($("#draAlBar"))$("#draAlBar").hidden=(role!=="dra");
@@ -375,19 +378,30 @@ $("#dot").className="dot"+(ok?"":" off");render();renderRecent();if(typeof rende
 $("#forms").innerHTML=G.map((g,i)=>`<details class="card grp"><summary><b>${g[0]}</b><span class="gc" id="gc${i}">0/${g[1].length}</span><span class="sp"></span><button type="button" class="ghost" data-all="${i}">Seleccionar todo</button><span class="chev">${ic("chev")}</span></summary><div class="gb">${g[1].map(f=>`<label class="opt"><input type="checkbox" name="fm" data-g="${i}" value="${f}"><span>${f}</span></label>`).join("")}</div></details>`).join("");
 function cnt(){G.forEach((g,i)=>{const n=document.querySelectorAll(`[data-g="${i}"]:checked`).length,e=$("#gc"+i);e.textContent=n+"/"+g[1].length;e.classList.toggle("on",n>0)})}
 $("#forms").onclick=e=>{const i=e.target.dataset.all;if(i==null)return;e.preventDefault();const c=[...document.querySelectorAll(`[data-g="${i}"]`)],on=c.some(x=>!x.checked);c.forEach(x=>x.checked=on);cnt()};
-$("#forms").onchange=cnt;$("#fDra").addEventListener("reset",()=>setTimeout(()=>{cnt();$("#calBox").hidden=true;$("#calMail").value=localStorage.getItem("ms_dmail")||""}));
+$("#forms").onchange=cnt;$("#fDra").addEventListener("reset",()=>setTimeout(()=>{cnt();$("#forms").hidden=false;document.querySelectorAll("#forms details").forEach(d=>d.open=false);$("#calBox").hidden=true;$("#calMail").value=localStorage.getItem("ms_dmail")||""}));
 $("#cal").onchange=()=>{$("#calBox").hidden=!$("#cal").checked;if($("#cal").checked)$("#calMail").value=localStorage.getItem("ms_dra_email")||$("#draEmail").value||""};$("#calMail").value=localStorage.getItem("ms_dmail")||"";
-document.querySelectorAll("[name=est]").forEach(r=>r.onchange=()=>{$("#forms").hidden=document.querySelector("[name=est]:checked").value!=="Activo"});
-$("#fDra").onsubmit=async e=>{e.preventDefault();const est=document.querySelector("[name=est]:checked").value,act=est==="Activo";
-const fm=act?[...document.querySelectorAll("[name=fm]:checked")].map(x=>x.value):["[Cambio de Estado: "+est+"]"];
+document.querySelectorAll("[name=est]").forEach(r=>r.onchange=()=>{
+  const v=document.querySelector("[name=est]:checked").value;
+  $("#forms").hidden=(v==="Se retiró");
+  if(v==="Finalizó"){
+    const g4Boxes=document.querySelectorAll('[data-g="3"]');
+    g4Boxes.forEach(cb=>{cb.checked=true;});
+    const g4Det=g4Boxes[0]?.closest("details");
+    if(g4Det) g4Det.open=true;
+    cnt();
+    toast("Formularios de 4ª visita seleccionados automáticamente");
+  }
+});
+$("#fDra").onsubmit=async e=>{e.preventDefault();const est=document.querySelector("[name=est]:checked").value,act=est==="Activo",useForms=est!=="Se retiró";
+const fm=useForms?[...document.querySelectorAll("[name=fm]:checked")].map(x=>x.value):["[Cambio de Estado: "+est+"]"];
 if(!fm.length)return toast("Selecciona al menos un formulario","err");
 const ex=$("#exp").value.trim().toUpperCase();if(DB.some(r=>r.expediente===ex&&r.estado==="Pendiente")&&!confirm("Ya hay un registro pendiente del expediente "+ex+". ¿Registrar otro de todos modos?"))return;
 const cal=$("#cal").checked,cm=$("#calMail").value.trim().toLowerCase();
 if(cal){if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cm))return toast("Escribe tu correo para recibir el evento","err");
-if(!$("#llegada").value&&!(act&&$("#fecha").value))return toast("Elige al menos una fecha para el calendario","err");localStorage.setItem("ms_dmail",cm)}
+if(!$("#llegada").value&&!(useForms&&$("#fecha").value))return toast("Elige al menos una fecha para el calendario","err");localStorage.setItem("ms_dmail",cm)}
 const d=new Date(),z=n=>String(n).padStart(2,"0");
 const rec={action:"add",id:"REG-"+Date.now(),timestamp:`${z(d.getDate())}/${z(d.getMonth()+1)}/${d.getFullYear()} ${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}`,
-expediente:$("#exp").value.trim().toUpperCase(),esNuevo:$("#nuevo").checked,estadoParticipante:est,fechaVisita:act?$("#fecha").value:"",horaVisita:act&&$("#fecha").value?$("#hora").value:"",completos:!act||document.querySelector("[name=comp]:checked").value==="SÍ",formularios:fm,notas:$("#notas").value.trim(),estado:"Pendiente",usuario:"Dra",fechaLlegada:$("#llegada").value,calendar:cal,calEmail:cm};
+expediente:$("#exp").value.trim().toUpperCase(),esNuevo:$("#nuevo").checked,estadoParticipante:est,fechaVisita:useForms?$("#fecha").value:"",horaVisita:useForms&&$("#fecha").value?$("#hora").value:"",completos:est==="Se retiró"||document.querySelector("[name=comp]:checked").value==="SÍ",formularios:fm,notas:$("#notas").value.trim(),estado:"Pendiente",usuario:"Dra",fechaLlegada:$("#llegada").value,calendar:cal,calEmail:cm};
 const b=$("#send");b.disabled=true;b.textContent="Enviando…";
         await post(rec);await load();
         const ok=DB.some(r=>r.id===rec.id);
@@ -423,7 +437,7 @@ $("#sw").onclick=e=>{const b=e.target.closest(".sw");if(!b)return;localStorage.s
 $("#modeTabs").onclick=e=>{const m=e.target.closest("[data-m]")?.dataset.m;if(!m)return;m==="auto"?localStorage.removeItem("ms_theme"):localStorage.setItem("ms_theme",m);theme();thUI()};
 $("#bThemes").onclick=()=>{$("#themeBox").hidden=!$("#themeBox").hidden;thUI()};
 let avMode="bd",hsMode="exp";
-document.querySelectorAll("[data-hs]").forEach(b=>b.onclick=()=>{hsMode=b.dataset.hs;document.querySelectorAll("[data-hs]").forEach(x=>x.classList.toggle("on",x===b));const ab=$("#asisFilterBar");if(ab)ab.dataset.barSig="";if(FILTER_STATE&&FILTER_STATE.asis)FILTER_STATE.asis.author="";sig="";sigAlert="";render()});
+document.querySelectorAll("[data-hs]").forEach(b=>b.onclick=()=>{hsMode=b.dataset.hs;document.querySelectorAll("[data-hs]").forEach(x=>x.classList.toggle("on",x===b));if(typeof closeFilterPanel==="function")closeFilterPanel();if(FILTER_STATE&&FILTER_STATE.asis){FILTER_STATE.asis.author="";FILTER_STATE.asis.adv="";}sig="";sigAlert="";render()});
 function trkOne(r,k){const e=r[k+"E"],p=r[k+"R"];return `<div class="trk"><select data-a="s" data-k="${k}" data-id="${esc(r.id)}">${["Sin iniciar","En proceso","Finalizado"].map(o=>`<option${o===e?" selected":""}>${o}</option>`).join("")}</select><input type="text" placeholder="¿Quién lo hace?" value="${esc(p)}" data-a="w" data-k="${k}" data-id="${esc(r.id)}"></div>`}
 function avH(it){const nm=avMode==="bd"?"Base de datos":"RedCap",all=DB.filter(r=>/^(Pendiente|Completado)$/.test(r.estado)),done=all.filter(r=>r[avMode+"E"]==="Finalizado").length,pct=all.length?Math.round(done/all.length*100):0;
 return `<div class="card sum"><div class="row"><b>${nm}</b><span class="sp"></span><span class="mu">${done} de ${all.length} finalizados · ${pct}%</span></div><div class="bar"><i style="width:${pct}%"></i></div></div>`+(it.length?it.map(r=>{const e=r[avMode+"E"];return `<div class="card"><div class="row"><b class="exp">${esc(r.expediente)}</b><span class="sp"></span><span class="tag ${e==="Finalizado"?"st-a":e==="En proceso"?"co":""}">${esc(e)}</span></div>${trkOne(r,avMode)}</div>`}).join(""):'<div class="empty">Nada por aquí</div>')}
@@ -1108,17 +1122,20 @@ function naturalCmp(a, b){
   return String(a || "").localeCompare(String(b || ""), "es", { numeric: true, sensitivity: "base" });
 }
 function metaExp(r){
+  const fa = Array.isArray(r.formularios) ? r.formularios.filter(Boolean) : [];
   return {
     exp: r.expediente || "",
     dateStr: r.timestamp || (r.fechaVisita ? r.fechaVisita + " " + (r.horaVisita || "") : ""),
     status: r.estado || "",
     statusAlt: r.estadoParticipante || "",
     author: r.estadoParticipante || "",
-    form: (r.formularios || []).join(", "),
-    search: [r.expediente, ...(r.formularios || []), r.estadoParticipante, r.estado, r.notas, r.timestamp].join(" ")
+    form: fa.join(", "),
+    formsArr: fa,
+    search: [r.expediente, ...fa, r.estadoParticipante, r.estado, r.notas, r.timestamp].join(" ")
   };
 }
 function metaAlert(a){
+  const fa = String(a.formularios || "").split(",").map(s => s.trim()).filter(Boolean);
   return {
     exp: a.expediente || "",
     dateStr: a.fecha || a.fechaResolucion || "",
@@ -1126,16 +1143,17 @@ function metaAlert(a){
     statusAlt: "",
     author: a.creador || "",
     form: a.formularios || "",
+    formsArr: fa,
     search: [a.expediente, a.formularios, a.pregunta, a.observaciones, a.creador, a.estado, a.fecha].join(" ")
   };
 }
 const FILTER_DOM_MAP = {
-  asis: { bar:"#asisFilterBar", btn:"#btnAsisFilter", q:"#q" },
-  draAl: { bar:"#draAlFilterBar", btn:"#btnDraAlFilter", q:"#qDraAl" },
-  draHist: { bar:"#draHistFilterBar", btn:"#btnDraHistFilter", q:"#qDraHist" }
+  asis: { btn:"#btnAsisFilter", q:"#q" },
+  draAl: { btn:"#btnDraAlFilter", q:"#qDraAl" },
+  draHist: { btn:"#btnDraHistFilter", q:"#qDraHist" }
 };
 function hasActiveFilters(st){
-  return !!(st && (st.sort !== "date-desc" || st.exp || st.dateRange || st.dateExact || st.status || st.author));
+  return !!(st && (st.sort !== "date-desc" || st.exp || st.form || st.dateRange || st.dateExact || st.status || st.author || st.adv));
 }
 function getFilterSignature(scope){
   const st = FILTER_STATE[scope];
@@ -1157,37 +1175,221 @@ function getScopeConfig(scope){
           : [["Activo","Activo"],["Finalizó","Finalizó"],["Se retiró","Se retiró"],["Pendiente","Pendiente"],["Completado","Completado"]])
   };
 }
+
+// ---- Motor Global de Selectores Desplegables Liquid Glass ----
+let activeSelectState = null;
+function closeNxSelectMenu(){
+  const menu = document.getElementById("nxSelectMenu");
+  if(menu) menu.hidden = true;
+  if(activeSelectState && activeSelectState.btn){
+    activeSelectState.btn.classList.remove("open");
+    activeSelectState.btn.setAttribute("aria-expanded", "false");
+  }
+  activeSelectState = null;
+}
+function positionNxSelectMenu(btn, menu){
+  const r = btn.getBoundingClientRect();
+  const vw = window.innerWidth, vh = window.innerHeight;
+  const w = Math.min(Math.max(r.width, 190), vw - 20);
+  let left = r.left;
+  if(left + w > vw - 10) left = Math.max(10, vw - w - 10);
+  if(left < 10) left = 10;
+  menu.style.width = w + "px";
+  menu.style.left = left + "px";
+  menu.style.top = "0px";
+  menu.style.visibility = "hidden";
+  menu.hidden = false;
+  const mh = menu.offsetHeight || 220;
+  const spaceBelow = vh - r.bottom - 12;
+  const spaceAbove = r.top - 12;
+  const openUp = spaceBelow < Math.min(mh, 210) && spaceAbove > spaceBelow;
+  menu.classList.toggle("is-up", openUp);
+  const top = openUp ? Math.max(10, r.top - mh - 6) : Math.min(vh - mh - 10, r.bottom + 6);
+  menu.style.top = top + "px";
+  menu.style.visibility = "";
+}
+function openNxSelectMenu(btn, sel){
+  const menu = document.getElementById("nxSelectMenu");
+  if(!menu || !sel) return;
+  if(activeSelectState && activeSelectState.sel === sel && !menu.hidden){
+    closeNxSelectMenu();
+    return;
+  }
+  closeNxSelectMenu();
+  const opts = [...sel.options];
+  const curVal = sel.value;
+  menu.innerHTML = opts.map((opt, idx) => {
+    const isOn = opt.value === curVal;
+    return `<button type="button" class="nx-select-opt${isOn?" on":""}" role="option" aria-selected="${isOn?"true":"false"}" data-nxopt-idx="${idx}">
+      <span>${esc(opt.textContent)}</span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+    </button>`;
+  }).join("");
+  activeSelectState = { btn, sel };
+  btn.classList.add("open");
+  btn.setAttribute("aria-expanded", "true");
+  positionNxSelectMenu(btn, menu);
+  menu.onclick = (e) => {
+    const item = e.target.closest("[data-nxopt-idx]");
+    if(!item || !activeSelectState) return;
+    const idx = Number(item.dataset.nxoptIdx);
+    const chosen = sel.options[idx];
+    if(chosen){
+      sel.value = chosen.value;
+      sel.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    closeNxSelectMenu();
+    btn.focus();
+  };
+}
+function syncCustomSelectLabel(sel){
+  if(!sel || !sel._nxBtn) return;
+  const opt = sel.options[sel.selectedIndex] || sel.options[0];
+  const valEl = sel._nxBtn.querySelector(".nx-select-val");
+  if(valEl) valEl.textContent = opt ? opt.textContent : "";
+}
+function enhanceSelect(sel){
+  if(!sel || sel.dataset.nxEnhanced === "1" || sel.dataset.nativeSelect === "1") return;
+  if(sel.closest(".nx-select-wrap")) return;
+  sel.dataset.nxEnhanced = "1";
+  const wrap = document.createElement("div");
+  wrap.className = "nx-select-wrap";
+  if(sel.style.marginTop) wrap.style.marginTop = sel.style.marginTop;
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "nx-select-btn";
+  btn.setAttribute("aria-haspopup", "listbox");
+  btn.setAttribute("aria-expanded", "false");
+  btn.innerHTML = `<span class="nx-select-val"></span><svg class="nx-select-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>`;
+  sel.parentNode.insertBefore(wrap, sel);
+  wrap.appendChild(sel);
+  wrap.appendChild(btn);
+  sel.classList.add("nx-select-native");
+  sel.tabIndex = -1;
+  sel.setAttribute("aria-hidden", "true");
+  sel._nxBtn = btn;
+
+  const desc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value");
+  if(desc && desc.get && desc.set){
+    try{
+      Object.defineProperty(sel, "value", {
+        configurable: true,
+        get(){ return desc.get.call(this); },
+        set(v){ desc.set.call(this, v); syncCustomSelectLabel(this); }
+      });
+    }catch(ex){}
+  }
+  sel.addEventListener("change", () => syncCustomSelectLabel(sel));
+  btn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    openNxSelectMenu(btn, sel);
+  });
+  syncCustomSelectLabel(sel);
+}
+function enhanceAllSelects(root = document){
+  if(!root || !root.querySelectorAll) return;
+  root.querySelectorAll("select:not([data-nx-enhanced='1'])").forEach(enhanceSelect);
+}
+window.enhanceAllSelects = enhanceAllSelects;
+
+// ---- Panel Flotante (PC gota de agua) / Bottom Sheet (Celular) de Filtros ----
+function positionFilterPanel(){
+  const panel = document.getElementById("nxFilterPanel");
+  const backdrop = document.getElementById("nxFilterBackdrop");
+  if(!panel || panel.hidden || !activeFilterScope) return;
+  const isMobile = window.innerWidth < 820;
+  panel.classList.toggle("is-sheet", isMobile);
+  panel.classList.toggle("is-bubble", !isMobile);
+  if(backdrop) backdrop.hidden = false;
+  if(isMobile){
+    panel.style.top = "";
+    panel.style.left = "";
+    panel.style.right = "";
+    panel.style.removeProperty("--drop-origin");
+    return;
+  }
+  const dom = FILTER_DOM_MAP[activeFilterScope];
+  const btn = dom ? document.querySelector(dom.btn) : null;
+  if(!btn) return;
+  const br = btn.getBoundingClientRect();
+  const vw = window.innerWidth, vh = window.innerHeight;
+  const pw = Math.min(550, vw - 32);
+  let left = br.right - pw;
+  if(left < 16) left = 16;
+  if(left + pw > vw - 16) left = Math.max(16, vw - pw - 16);
+  const top = Math.min(br.bottom + 10, Math.max(16, vh - 420));
+  const originX = Math.max(24, Math.min(pw - 24, (br.left + br.width / 2) - left));
+  panel.style.left = Math.round(left) + "px";
+  panel.style.right = "auto";
+  panel.style.top = Math.round(top) + "px";
+  panel.style.setProperty("--drop-origin", Math.round(originX) + "px 0px");
+}
+function closeFilterPanel(){
+  closeNxSelectMenu();
+  const prev = activeFilterScope;
+  activeFilterScope = null;
+  Object.keys(FILTER_STATE).forEach(k => { FILTER_STATE[k].open = false; });
+  const panel = document.getElementById("nxFilterPanel");
+  const backdrop = document.getElementById("nxFilterBackdrop");
+  if(panel) panel.hidden = true;
+  if(backdrop) backdrop.hidden = true;
+  if(prev && FILTER_DOM_MAP[prev]){
+    const btn = document.querySelector(FILTER_DOM_MAP[prev].btn);
+    if(btn){ btn.classList.remove("open"); btn.setAttribute("aria-expanded", "false"); }
+  }
+}
+function openFilterScope(scope){
+  if(!FILTER_STATE[scope]) return;
+  if(activeFilterScope === scope){ closeFilterPanel(); return; }
+  Object.keys(FILTER_STATE).forEach(k => { FILTER_STATE[k].open = (k === scope); });
+  activeFilterScope = scope;
+  const cached = FILTER_CACHE[scope];
+  if(cached) renderFilterBar(scope, cached.rawItems, cached.metaFn, cached.visibleCount);
+  else triggerScopeRefresh(scope);
+}
 function renderFilterBar(scope, rawItems, metaFn, visibleCount){
   const dom = FILTER_DOM_MAP[scope];
   if(!dom) return;
-  const bar = document.querySelector(dom.bar);
+  FILTER_CACHE[scope] = { rawItems, metaFn, visibleCount };
   const btn = document.querySelector(dom.btn);
   const st = FILTER_STATE[scope];
   const active = hasActiveFilters(st);
   if(btn){
-    btn.classList.toggle("open", !!st.open);
+    btn.classList.toggle("open", activeFilterScope === scope);
     btn.classList.toggle("has-active", active);
-    btn.setAttribute("aria-expanded", st.open ? "true" : "false");
+    btn.setAttribute("aria-expanded", activeFilterScope === scope ? "true" : "false");
   }
-  if(!bar) return;
-  bar.hidden = !st.open;
-  if(!st.open) return;
+  if(activeFilterScope !== scope) return;
+
+  const panel = document.getElementById("nxFilterPanel");
+  if(!panel) return;
+  const wasHidden = panel.hidden;
 
   const cfg = getScopeConfig(scope);
-  const expMap = new Map(), authorMap = new Map();
+  const expMap = new Map(), authorMap = new Map(), formMap = new Map();
   rawItems.forEach(item => {
     const m = metaFn(item);
     const e = String(m.exp || "").trim();
     if(e) expMap.set(e.toUpperCase(), e);
     const a = String(m.author || "").trim();
     if(a) authorMap.set(a, a);
+    (m.formsArr || []).forEach(f => { if(f) formMap.set(f, f); });
   });
   const exps = [...expMap.values()].sort(naturalCmp);
   const authors = [...authorMap.values()].sort(naturalCmp);
+  const formsList = [...formMap.values()].sort(naturalCmp);
 
-  const expOptions = ['<option value="">Todos</option>'].concat(exps.map(e => `<option value="${esc(e)}"${st.exp===e?' selected':''}>${esc(e)}</option>`)).join("");
-  const authorOptions = ['<option value="">Todos</option>'].concat(authors.map(a => `<option value="${esc(a)}"${st.author===a?' selected':''}>${esc(a)}</option>`)).join("");
-  const statusOptions = ['<option value="">Todos</option>'].concat(cfg.statusOpts.map(([v,lbl]) => `<option value="${esc(v)}"${st.status===v?' selected':''}>${esc(lbl)}</option>`)).join("");
+  const expOptions = ['<option value="">Todos los expedientes</option>'].concat(exps.map(e => `<option value="${esc(e)}"${st.exp===e?' selected':''}>${esc(e)}</option>`)).join("");
+  const formOptions = ['<option value="">Todos los formularios</option>'].concat(formsList.map(f => `<option value="${esc(f)}"${st.form===f?' selected':''}>${esc(f)}</option>`)).join("");
+  const authorOptions = ['<option value="">Cualquier creador</option>'].concat(authors.map(a => `<option value="${esc(a)}"${st.author===a?' selected':''}>${esc(a)}</option>`)).join("");
+  const statusOptions = ['<option value="">Todos los estados</option>'].concat(cfg.statusOpts.map(([v,lbl]) => `<option value="${esc(v)}"${st.status===v?' selected':''}>${esc(lbl)}</option>`)).join("");
+  const advOptions = [
+    ["", "Cualquier avance"],
+    ["bd_pend", "Pendiente en Base de datos"],
+    ["rc_pend", "Pendiente en RedCap"],
+    ["incomplete", "Formularios incompletos"],
+    ["new_only", "Solo participantes nuevas"]
+  ].map(([v,lbl]) => `<option value="${v}"${st.adv===v?' selected':''}>${lbl}</option>`).join("");
   const sortOpts = [
     ["date-desc", "Más recientes primero"],
     ["date-asc", "Más antiguos primero"],
@@ -1201,55 +1403,91 @@ function renderFilterBar(scope, rawItems, metaFn, visibleCount){
   const sortHtml = sortOpts.map(([v,lbl]) => `<option value="${v}"${st.sort===v?' selected':''}>${lbl}</option>`).join("");
 
   const modeKey = scope + "|" + cfg.isAlerts + "|" + (tab||"") + "|" + (hsMode||"") + "|" + (histMode||"");
-  const sigOpts = exps.join(",") + "|" + authors.join(",");
-  if(bar.dataset.barMode !== modeKey || bar.dataset.barOpts !== sigOpts){
-    bar.dataset.barMode = modeKey;
-    bar.dataset.barOpts = sigOpts;
-    bar.innerHTML = `
-      <div class="filter-pill">
-        <label for="${scope}-sort">Ordenar</label>
-        <select id="${scope}-sort" data-fscope="${scope}" data-fkey="sort">${sortHtml}</select>
+  const sigOpts = exps.join(",") + "|" + formsList.join(",") + "|" + authors.join(",");
+  if(panel.dataset.panelMode !== modeKey || panel.dataset.panelOpts !== sigOpts){
+    closeNxSelectMenu();
+    panel.dataset.panelMode = modeKey;
+    panel.dataset.panelOpts = sigOpts;
+    panel.innerHTML = `
+      <div class="nx-sheet-handle" aria-hidden="true"></div>
+      <div class="nx-fp-hdr">
+        <div class="nx-fp-title-wrap">
+          <h3 class="nx-fp-title">Ordenar y filtrar</h3>
+          <span class="filter-count-chip"></span>
+        </div>
+        <button type="button" class="nx-fp-close" data-fclose="1" aria-label="Cerrar filtros">✕</button>
       </div>
-      <div class="filter-pill">
-        <label for="${scope}-exp">Expediente</label>
-        <select id="${scope}-exp" data-fscope="${scope}" data-fkey="exp">${expOptions}</select>
+      <div class="nx-fp-grid">
+        <div class="nx-fp-field">
+          <label class="nx-fp-label" for="${scope}-sort">Ordenar por</label>
+          <select id="${scope}-sort" data-fscope="${scope}" data-fkey="sort">${sortHtml}</select>
+        </div>
+        <div class="nx-fp-field">
+          <label class="nx-fp-label" for="${scope}-exp">Expediente</label>
+          <select id="${scope}-exp" data-fscope="${scope}" data-fkey="exp">${expOptions}</select>
+        </div>
+        <div class="nx-fp-field is-wide">
+          <label class="nx-fp-label" for="${scope}-form">Formulario específico</label>
+          <select id="${scope}-form" data-fscope="${scope}" data-fkey="form">${formOptions}</select>
+        </div>
+        <div class="nx-fp-field">
+          <label class="nx-fp-label" for="${scope}-status">Estado</label>
+          <select id="${scope}-status" data-fscope="${scope}" data-fkey="status">${statusOptions}</select>
+        </div>
+        ${cfg.isAlerts ? `<div class="nx-fp-field">
+          <label class="nx-fp-label" for="${scope}-author">Creador / Asistente</label>
+          <select id="${scope}-author" data-fscope="${scope}" data-fkey="author">${authorOptions}</select>
+        </div>` : `<div class="nx-fp-field">
+          <label class="nx-fp-label" for="${scope}-adv">Detalle o avance</label>
+          <select id="${scope}-adv" data-fscope="${scope}" data-fkey="adv">${advOptions}</select>
+        </div>`}
+        <div class="nx-fp-field is-wide">
+          <span class="nx-fp-label">Periodo rápido</span>
+          <div class="nx-period-chips">
+            <button type="button" class="nx-period-chip" data-fscope="${scope}" data-fperiod="">Cualquiera</button>
+            <button type="button" class="nx-period-chip" data-fscope="${scope}" data-fperiod="today">Hoy</button>
+            <button type="button" class="nx-period-chip" data-fscope="${scope}" data-fperiod="7d">7 días</button>
+            <button type="button" class="nx-period-chip" data-fscope="${scope}" data-fperiod="30d">30 días</button>
+          </div>
+        </div>
+        <div class="nx-fp-field is-wide">
+          <label class="nx-fp-label" for="${scope}-dexact">Fecha exacta</label>
+          <div class="nx-date-wrap">
+            <input type="date" id="${scope}-dexact" data-fscope="${scope}" data-fkey="dateExact" value="${esc(st.dateExact)}">
+            <button type="button" class="nx-date-clear" data-fdateclear="${scope}" title="Quitar fecha" ${st.dateExact?"":"hidden"}>✕</button>
+          </div>
+        </div>
       </div>
-      <div class="filter-pill">
-        <label for="${scope}-date">Periodo</label>
-        <select id="${scope}-date" data-fscope="${scope}" data-fkey="dateRange">
-          <option value="">Cualquier fecha</option>
-          <option value="today">Hoy</option>
-          <option value="7d">Últimos 7 días</option>
-          <option value="30d">Últimos 30 días</option>
-        </select>
+      <div class="nx-fp-footer">
+        <button type="button" class="filter-clear-btn" data-fclear="${scope}" ${active?"":"hidden"}>Limpiar</button>
+        <button type="button" class="nx-fp-done" data-fclose="1">Listo</button>
       </div>
-      <div class="filter-pill">
-        <label for="${scope}-dexact">Día exacto</label>
-        <input type="date" id="${scope}-dexact" data-fscope="${scope}" data-fkey="dateExact" value="${esc(st.dateExact)}">
-      </div>
-      <div class="filter-pill">
-        <label for="${scope}-status">Estado</label>
-        <select id="${scope}-status" data-fscope="${scope}" data-fkey="status">${statusOptions}</select>
-      </div>
-      ${cfg.isAlerts ? `<div class="filter-pill">
-        <label for="${scope}-author">Creador</label>
-        <select id="${scope}-author" data-fscope="${scope}" data-fkey="author">${authorOptions}</select>
-      </div>` : ""}
-      <button type="button" class="filter-clear-btn" data-fclear="${scope}" ${active?"":"hidden"}>Limpiar</button>
-      <span class="filter-count-chip"></span>
     `;
+    enhanceAllSelects(panel);
   }
   const setVal = (id, v) => { const el = document.getElementById(id); if(el && el.value !== v) el.value = v; };
   setVal(scope + "-sort", st.sort);
   setVal(scope + "-exp", st.exp);
-  setVal(scope + "-date", st.dateRange);
-  setVal(scope + "-dexact", st.dateExact);
+  setVal(scope + "-form", st.form);
   setVal(scope + "-status", st.status);
+  setVal(scope + "-dexact", st.dateExact);
   if(cfg.isAlerts) setVal(scope + "-author", st.author);
-  const cBtn = bar.querySelector("[data-fclear]");
+  else setVal(scope + "-adv", st.adv);
+
+  panel.querySelectorAll("[data-fperiod]").forEach(ch => {
+    ch.classList.toggle("on", !st.dateExact && (ch.dataset.fperiod || "") === (st.dateRange || ""));
+  });
+  const dcBtn = panel.querySelector("[data-fdateclear]");
+  if(dcBtn) dcBtn.hidden = !st.dateExact;
+  const cBtn = panel.querySelector("[data-fclear]");
   if(cBtn) cBtn.hidden = !active;
-  const cChip = bar.querySelector(".filter-count-chip");
+  const cChip = panel.querySelector(".filter-count-chip");
   if(cChip) cChip.textContent = `${visibleCount} ${visibleCount===1?"resultado":"resultados"}`;
+
+  if(wasHidden){
+    panel.hidden = false;
+    positionFilterPanel();
+  }
 }
 function applySortAndFilter(rawItems, scope, metaFn){
   const st = FILTER_STATE[scope];
@@ -1265,8 +1503,15 @@ function applySortAndFilter(rawItems, scope, metaFn){
     const m = metaFn(item);
     if(q && !String(m.search || "").toLowerCase().includes(q)) return false;
     if(st.exp && String(m.exp || "").trim().toUpperCase() !== st.exp.toUpperCase()) return false;
+    if(st.form && !(m.formsArr || []).includes(st.form)) return false;
     if(st.status && String(m.status || "") !== st.status && String(m.statusAlt || "") !== st.status) return false;
     if(st.author && String(m.author || "").trim() !== st.author) return false;
+    if(st.adv){
+      if(st.adv === "bd_pend" && item.bdE === "Finalizado") return false;
+      if(st.adv === "rc_pend" && item.rcE === "Finalizado") return false;
+      if(st.adv === "incomplete" && item.completos !== false) return false;
+      if(st.adv === "new_only" && !item.esNuevo) return false;
+    }
     if(st.dateExact){
       const d = parseAnyDate(m.dateStr);
       if(!d || dateToYMD(d) !== st.dateExact) return false;
@@ -1716,6 +1961,7 @@ function openQuickAddVisit(isoDate){
     }
   };
   document.body.appendChild(o);
+  enhanceAllSelects(o);
   setTimeout(()=>o.querySelector("#qaExp")?.focus(),80);
 }
 
@@ -1861,7 +2107,7 @@ function updateDesktopChrome(){
   const expBox = document.querySelector(".desk-export-actions");
   const vSetEl = document.getElementById("vSet");
   const inSet = !!(vSetEl && !vSetEl.hidden);
-  if(kpiRow) kpiRow.hidden = (role !== "asis" || inSet);
+  if(kpiRow) kpiRow.hidden = (role !== "asis" || inSet || tab === "visitas");
   if(expBox) expBox.hidden = !(role === "asis" && !inSet && (tab === "alertas" || tab === "avance" || tab === "historial"));
 }
 window.updateDesktopChrome = updateDesktopChrome;
@@ -2141,6 +2387,7 @@ function renderCarouselSlide(animated = false){
   const track = document.getElementById("asisCarouselTrack");
   if(track){
     track.innerHTML = asisCarouselKind === "al" ? renderAlertFullCardHTML(item, true) : asisCarouselKind === "rep" ? renderDraReportFullCardHTML(item, asisCarouselIdx, true) : renderFullCardHTML(item, asisCarouselIdx, true);
+    enhanceAllSelects(track);
     if(animated){
       track.style.opacity = "0.7";
       track.style.transform = "scale(0.98)";
@@ -2208,12 +2455,12 @@ function render(){
     it=applySortAndFilter(it.filter(r=>r.estado!=="Pendiente"),"asis",metaExp);
   }
   {
-    const t=$("#avTabs"), sRow=document.getElementById("searchRow")||$("#q"), heroEl=$("#vAsis .hero"), fBtn=$("#btnAsisFilter"), fBar=$("#asisFilterBar");
+    const t=$("#avTabs"), sRow=document.getElementById("searchRow")||$("#q"), heroEl=$("#vAsis .hero"), fBtn=$("#btnAsisFilter");
     const hideSearch=(tab==="avance"||tab==="visitas");
     if(t&&tab==="avance") t.hidden=false;
     if(sRow) sRow.hidden=hideSearch;
     if(fBtn) fBtn.hidden=hideSearch;
-    if(hideSearch&&fBar) fBar.hidden=true;
+    if(hideSearch&&activeFilterScope==="asis") closeFilterPanel();
     if(heroEl) heroEl.hidden=tab==="visitas";
   }
   asisCarouselList=it;
@@ -2223,6 +2470,7 @@ function render(){
   $("#list").classList.toggle("is-list-mode", isCards && asisViewMode==="list");
   $("#list").innerHTML=tab==="avance"?avPage(1,it):tab==="visitas"?buildCalHTML(q):it.length?(asisViewMode==="list"&&(tab==="alertas"||tab==="historial")?it.map((r,i)=>renderCompactCard(r,i)).join(""):it.map((r,i)=>renderFullCardHTML(r,i)).join(""))
   :`<div class="empty">${tab==="alertas"&&!hasActiveFilters(FILTER_STATE.asis)&&!q?"🎉 No hay alertas pendientes":"Nada por aquí"}</div>`;
+  enhanceAllSelects($("#list"));
   calAnim="";
   if(tab==="historial") renderAlerts();
   if(typeof renderDesktopDashboard==="function") renderDesktopDashboard();
@@ -2311,8 +2559,11 @@ updateViewModeUI();
 
 [{btn:"#btnAsisFilter",scope:"asis"},{btn:"#btnDraAlFilter",scope:"draAl"},{btn:"#btnDraHistFilter",scope:"draHist"}].forEach(({btn,scope})=>{
   const b=document.querySelector(btn);
-  if(b)b.onclick=()=>{FILTER_STATE[scope].open=!FILTER_STATE[scope].open;triggerScopeRefresh(scope)};
+  if(b)b.onclick=(e)=>{e.stopPropagation();openFilterScope(scope);};
 });
+const fBackdrop=document.getElementById("nxFilterBackdrop");
+if(fBackdrop) fBackdrop.onclick=()=>closeFilterPanel();
+
 document.addEventListener("change",(e)=>{
   const el=e.target.closest("[data-fscope]");
   if(!el)return;
@@ -2337,8 +2588,33 @@ const cNext=document.getElementById("asisCarouselNext");
 if(cNext)cNext.onclick=()=>goToCarouselSlide(asisCarouselIdx+1);
 
 document.addEventListener("click",(e)=>{
+  if(!e.target.closest(".nx-select-wrap,#nxSelectMenu")){
+    closeNxSelectMenu();
+  }
+  const fClose=e.target.closest("[data-fclose]");
+  if(fClose){closeFilterPanel();return;}
+  const fPeriod=e.target.closest("[data-fperiod]");
+  if(fPeriod){
+    const scope=fPeriod.dataset.fscope;
+    if(FILTER_STATE[scope]){
+      FILTER_STATE[scope].dateRange=fPeriod.dataset.fperiod||"";
+      FILTER_STATE[scope].dateExact="";
+      triggerScopeRefresh(scope);
+    }
+    return;
+  }
+  const fDateClr=e.target.closest("[data-fdateclear]");
+  if(fDateClr){
+    const scope=fDateClr.dataset.fdateclear;
+    if(FILTER_STATE[scope]){
+      FILTER_STATE[scope].dateExact="";
+      triggerScopeRefresh(scope);
+    }
+    return;
+  }
   const alItem=e.target.closest("[data-desk-go-al]");
   if(alItem){
+    closeFilterPanel();
     if(window.closeSet)closeSet();
     if(role==="dra"){draTab="alertas";applyDraTab();loadAlerts();return;}
     hideAlertForm();
@@ -2351,7 +2627,7 @@ document.addEventListener("click",(e)=>{
   if(clearBtn){
     const scope=clearBtn.dataset.fclear;
     if(FILTER_STATE[scope]){
-      FILTER_STATE[scope]={open:true,sort:"date-desc",exp:"",dateRange:"",dateExact:"",status:"",author:""};
+      FILTER_STATE[scope]={open:activeFilterScope===scope,sort:"date-desc",exp:"",form:"",dateRange:"",dateExact:"",status:"",author:"",adv:""};
       const dom=FILTER_DOM_MAP[scope];
       const qEl=dom&&document.querySelector(dom.q);
       if(qEl)qEl.value="";
@@ -2452,16 +2728,39 @@ const bHeaderCsv = document.getElementById("btnDeskHeaderCSV");
 if(bHeaderCsv) bHeaderCsv.onclick = exportDBtoCSV;
 
 window.addEventListener("resize", () => {
+  closeNxSelectMenu();
+  if(activeFilterScope) positionFilterPanel();
   if(window.innerWidth >= 1024 && typeof renderDesktopDashboard === "function") {
     renderDesktopDashboard();
   }
 });
 window.addEventListener("keydown",(e)=>{
+  if(e.key==="Escape"){
+    if(activeSelectState){closeNxSelectMenu();return;}
+    if(activeFilterScope){closeFilterPanel();return;}
+    if(isCarouselOpen){closeAsisCarousel();return;}
+  }
   if(!isCarouselOpen)return;
-  if(e.key==="Escape")closeAsisCarousel();
   if(e.key==="ArrowLeft")goToCarouselSlide(asisCarouselIdx-1);
   if(e.key==="ArrowRight")goToCarouselSlide(asisCarouselIdx+1);
 });
+{
+  let nxSelRaf=0;
+  enhanceAllSelects(document);
+  if(window.MutationObserver){
+    const mo=new MutationObserver((muts)=>{
+      for(const m of muts){
+        if(m.addedNodes&&m.addedNodes.length){
+          if(!nxSelRaf){
+            nxSelRaf=requestAnimationFrame(()=>{nxSelRaf=0;enhanceAllSelects(document);});
+          }
+          break;
+        }
+      }
+    });
+    mo.observe(document.body,{childList:true,subtree:true});
+  }
+}
 
 // ---- Alertas de corrección ----
 const ALERT_FORMS=G.flatMap(g=>g[1]);

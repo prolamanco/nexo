@@ -77,6 +77,8 @@ nav button b{transition:transform .25s}nav button.on b{transform:translateY(-2px
 select{width:100%;padding:10px;border-radius:12px;border:1px solid var(--bd);background:var(--bg);color:var(--tx)}input[type=time]{padding:13px 10px;border-radius:14px;border:1px solid var(--bd);background:var(--bg);outline:none}.trk{display:grid;grid-template-columns:78px 1fr 1fr;gap:6px;align-items:center;margin-top:8px}.trk b{font-size:12px}.trk input{padding:10px}a.ghost{text-decoration:none;display:inline-block}
 /* ===== Pulido visual ===== */
 html{scroll-behavior:smooth}
+:root{color-scheme:light}
+:root[data-t=dark]{color-scheme:dark}
 body,.card,header,nav{transition:background-color .35s,color .35s,border-color .35s}
 section:not([hidden]){animation:up .4s cubic-bezier(.2,.8,.2,1) both}
 .card{border-radius:22px}.card:hover{box-shadow:0 10px 30px color-mix(in srgb,var(--pr) 8%,transparent)}
@@ -85,7 +87,7 @@ section:not([hidden]){animation:up .4s cubic-bezier(.2,.8,.2,1) both}
 .btn{background:linear-gradient(135deg,var(--pr),var(--fu));box-shadow:0 8px 20px color-mix(in srgb,var(--pr) 25%,transparent)}
 .btn:hover{transform:translateY(-1px);box-shadow:0 12px 26px color-mix(in srgb,var(--pr) 31%,transparent)}
 input,textarea,select{transition:border-color .2s,box-shadow .2s}
-input:focus,textarea:focus,select:focus{border-color:var(--pr);box-shadow:0 0 0 4px color-mix(in srgb,var(--pr) 13%,transparent)}
+input:focus,textarea:focus,select:focus{outline:none;border-color:var(--pr);box-shadow:0 0 0 3px color-mix(in srgb,var(--pr) 16%,transparent)}
 .opt{transition:border-color .2s,background .2s}.opt:has(input:checked){border-color:var(--pr);background:var(--soft)}
 nav{gap:2px}
 nav button{display:flex;flex-direction:column;align-items:center;gap:1px;padding:9px 2px 8px;position:relative}
@@ -1957,11 +1959,13 @@ section[hidden] {
   display: none !important;
 }
 
-/* 1b. Botón y barra desplegable de Ordenar y Filtrar */
+/* 1b. Botón de Filtros + Panel Desplegable (Bottom Sheet en móvil / Burbuja gota de agua en PC) + Selectores Liquid Glass */
 #draAlBar[hidden],
 #draHistBar[hidden],
 .btn-filter-toggle[hidden],
-.filter-bar[hidden] {
+.nx-filter-backdrop[hidden],
+.nx-filter-panel[hidden],
+.nx-select-menu[hidden] {
   display: none !important;
 }
 .btn-filter-toggle {
@@ -1990,9 +1994,9 @@ section[hidden] {
 }
 .btn-filter-toggle.open,
 .btn-filter-toggle.has-active {
-  background: color-mix(in srgb, var(--p) 15%, var(--sf)) !important;
-  border-color: color-mix(in srgb, var(--p) 45%, transparent) !important;
-  color: var(--p) !important;
+  background: color-mix(in srgb, var(--pr) 15%, var(--sf)) !important;
+  border-color: color-mix(in srgb, var(--pr) 45%, transparent) !important;
+  color: var(--pr) !important;
 }
 .btn-filter-toggle.has-active::after {
   content: "";
@@ -2002,102 +2006,453 @@ section[hidden] {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--p);
+  background: var(--pr);
   box-shadow: 0 0 0 2px var(--sf);
 }
-.filter-bar {
+
+.nx-filter-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 11900;
+  background: rgba(14, 10, 22, 0.36);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  animation: fadeIn 0.18s ease-out both;
+}
+@media (min-width: 820px) {
+  .nx-filter-backdrop {
+    background: transparent;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    animation: none;
+  }
+}
+
+@keyframes nxSheetUp {
+  from {
+    opacity: 0.4;
+    transform: translateY(100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes nxWaterdrop {
+  0% {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.3, 0.2);
+    border-radius: 38px 10px 38px 38px;
+  }
+  58% {
+    opacity: 1;
+    transform: translateY(3px) scale(1.018, 1.028);
+    border-radius: 26px;
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1, 1);
+    border-radius: 26px;
+  }
+}
+
+.nx-filter-panel {
+  position: fixed;
+  z-index: 12000;
+  background: color-mix(in srgb, var(--sf) 93%, transparent);
+  backdrop-filter: blur(26px) saturate(165%);
+  -webkit-backdrop-filter: blur(26px) saturate(165%);
+  border: 1px solid color-mix(in srgb, #ffffff 55%, var(--bd));
+  color: var(--tx);
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .nx-filter-panel {
+    background: var(--sf);
+  }
+}
+.nx-filter-panel.is-sheet {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  top: auto;
+  width: 100%;
+  max-height: 76dvh;
+  border-radius: 28px 28px 0 0;
+  padding: 10px 16px calc(20px + env(safe-area-inset-bottom));
+  box-shadow: 0 -16px 46px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  animation: nxSheetUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.nx-filter-panel.is-bubble {
+  width: min(550px, calc(100vw - 32px));
+  max-height: min(74dvh, 570px);
+  border-radius: 26px;
+  padding: 16px 18px 18px;
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.18), 0 4px 16px rgba(0, 0, 0, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  transform-origin: var(--drop-origin, calc(100% - 28px) top);
+  animation: nxWaterdrop 0.32s cubic-bezier(0.22, 1.28, 0.36, 1) both;
+}
+
+.nx-sheet-handle {
+  width: 40px;
+  height: 4px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--tx) 22%, transparent);
+  margin: 0 auto 12px;
+}
+.nx-filter-panel.is-bubble .nx-sheet-handle {
+  display: none;
+}
+
+.nx-fp-hdr {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.nx-fp-title-wrap {
+  display: flex;
   align-items: center;
   gap: 8px;
-  margin: -4px 0 14px;
-  padding: 10px 12px;
-  width: 100%;
-  border-radius: 18px;
-  background: var(--glass-bg);
-  border: var(--glass-border);
-  box-shadow: var(--glass-specular), 0 4px 16px -6px rgba(0, 0, 0, 0.08);
-  animation: fadeSlideUp 0.16s ease-out both;
+  min-width: 0;
 }
-.filter-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 36px;
-  padding: 4px 10px;
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--sf) 88%, transparent);
-  border: 1px solid color-mix(in srgb, var(--tx) 12%, transparent);
-  max-width: 100%;
+.nx-fp-title {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--tx);
+  margin: 0;
 }
-.filter-pill label {
+.nx-fp-close {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--tx) 10%, transparent);
+  background: color-mix(in srgb, var(--soft) 80%, transparent);
+  color: var(--tx);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 700;
+  flex: none;
+  transition: transform 0.15s, background 0.15s;
+}
+.nx-fp-close:active {
+  transform: scale(0.92);
+}
+
+.nx-fp-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+}
+@media (max-width: 520px) {
+  .nx-fp-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+}
+.nx-fp-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.nx-fp-field.is-wide {
+  grid-column: 1 / -1;
+}
+.nx-fp-label {
   font-size: 11px;
   font-weight: 800;
   text-transform: uppercase;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.04em;
   color: var(--mu);
+  padding-left: 2px;
+}
+
+.nx-period-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.nx-period-chip {
+  flex: 1 1 auto;
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 13px;
+  border: 1px solid color-mix(in srgb, var(--tx) 12%, transparent);
+  background: color-mix(in srgb, var(--bg) 72%, var(--sf));
+  color: var(--tx);
+  font: 700 12.5px/1 inherit;
+  cursor: pointer;
+  transition: background 0.16s, border-color 0.16s, color 0.16s, transform 0.12s;
   white-space: nowrap;
 }
-.filter-pill select,
-.filter-pill input[type="date"] {
-  background: transparent;
-  border: none;
-  color: var(--tx);
-  font: 600 13px/1.2 inherit;
-  padding: 2px 0;
-  margin: 0;
-  outline: none;
-  cursor: pointer;
-  min-width: 88px;
-  max-width: 175px;
-  box-shadow: none !important;
+.nx-period-chip:active {
+  transform: scale(0.96);
 }
-.filter-pill select option {
-  background: var(--sf);
+.nx-period-chip.on {
+  background: color-mix(in srgb, var(--pr) 16%, var(--sf));
+  border-color: color-mix(in srgb, var(--pr) 52%, transparent);
+  color: var(--pr);
+}
+
+.nx-date-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.nx-date-wrap input[type="date"] {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--tx) 12%, transparent);
+  background: color-mix(in srgb, var(--bg) 72%, var(--sf));
   color: var(--tx);
+  font: 600 13.5px/1.2 inherit;
+  outline: none;
+  box-shadow: none;
+}
+.nx-date-wrap input[type="date"]:focus {
+  border-color: var(--pr);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pr) 15%, transparent);
+}
+.nx-date-clear {
+  width: 34px;
+  height: 34px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--tx) 10%, transparent);
+  background: color-mix(in srgb, var(--soft) 80%, transparent);
+  color: var(--mu);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex: none;
+  font-size: 14px;
+}
+.nx-date-clear[hidden] {
+  display: none !important;
+}
+
+.nx-fp-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid color-mix(in srgb, var(--tx) 9%, transparent);
 }
 .filter-clear-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 36px;
-  padding: 6px 12px;
-  border-radius: 12px;
-  border: 1px solid color-mix(in srgb, var(--p) 35%, transparent);
-  background: color-mix(in srgb, var(--p) 12%, transparent);
-  color: var(--p);
-  font: 700 12.5px/1 inherit;
+  min-height: 38px;
+  padding: 8px 14px;
+  border-radius: 13px;
+  border: 1px solid color-mix(in srgb, var(--pr) 32%, transparent);
+  background: color-mix(in srgb, var(--pr) 10%, transparent);
+  color: var(--pr);
+  font: 700 13px/1 inherit;
   cursor: pointer;
   white-space: nowrap;
+  transition: transform 0.14s, background 0.16s;
+}
+.filter-clear-btn[hidden] {
+  display: none !important;
 }
 .filter-clear-btn:active {
   transform: scale(0.95);
 }
 .filter-count-chip {
-  margin-left: auto;
   font-size: 12px;
   font-weight: 700;
   color: var(--mu);
-  padding: 0 4px;
+  padding: 4px 10px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--soft) 85%, transparent);
   white-space: nowrap;
 }
-@media (max-width: 600px) {
-  .filter-bar {
-    gap: 6px;
-    padding: 9px 10px;
+.nx-fp-done {
+  margin-left: auto;
+  min-height: 38px;
+  padding: 8px 18px;
+  border-radius: 14px;
+  border: 0;
+  background: linear-gradient(135deg, var(--pr), var(--fu));
+  color: #fff;
+  font: 700 13.5px/1 inherit;
+  cursor: pointer;
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--pr) 26%, transparent);
+}
+.nx-fp-done:active {
+  transform: scale(0.96);
+}
+
+/* 1c. Selectores Desplegables Personalizados Liquid Glass (en toda la app) */
+.nx-select-wrap {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+.nx-select-native {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+.nx-select-btn {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 12px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--tx) 12%, transparent);
+  background: color-mix(in srgb, var(--bg) 74%, var(--sf));
+  color: var(--tx);
+  font: 600 13.5px/1.25 inherit;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+  cursor: pointer;
+  outline: none;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  transition: border-color 0.16s, box-shadow 0.16s, background 0.16s, transform 0.12s;
+}
+.nx-select-btn:active {
+  transform: scale(0.985);
+}
+.nx-select-btn:focus-visible,
+.nx-select-btn.open {
+  border-color: var(--pr);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pr) 16%, transparent);
+  background: color-mix(in srgb, var(--pr) 7%, var(--sf));
+}
+.nx-select-val {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nx-select-chev {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--mu);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), color 0.16s;
+}
+.nx-select-btn.open .nx-select-chev {
+  transform: rotate(180deg);
+  color: var(--pr);
+}
+.trk .nx-select-btn,
+#list .nx-select-btn {
+  min-height: 36px;
+  padding: 7px 10px;
+  border-radius: 12px;
+  font-size: 13px;
+}
+
+@keyframes nxMenuDrop {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.94);
   }
-  .filter-pill {
-    flex: 1 1 calc(50% - 4px);
-    min-width: 140px;
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
   }
-  .filter-pill select,
-  .filter-pill input[type="date"] {
-    width: 100%;
-    max-width: none;
+}
+.nx-select-menu {
+  position: fixed;
+  z-index: 100050;
+  border-radius: 20px;
+  padding: 6px;
+  background: color-mix(in srgb, var(--sf) 95%, transparent);
+  backdrop-filter: blur(26px) saturate(165%);
+  -webkit-backdrop-filter: blur(26px) saturate(165%);
+  border: 1px solid color-mix(in srgb, #ffffff 55%, var(--bd));
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  max-height: min(290px, 46dvh);
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  transform-origin: top center;
+  animation: nxMenuDrop 0.18s cubic-bezier(0.22, 1.2, 0.36, 1) both;
+}
+.nx-select-menu.is-up {
+  transform-origin: bottom center;
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .nx-select-menu {
+    background: var(--sf);
   }
-  .filter-count-chip {
-    margin-left: 0;
-  }
+}
+.nx-select-opt {
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 13px;
+  background: transparent;
+  color: var(--tx);
+  font: 600 13.5px/1.3 inherit;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s;
+}
+.nx-select-opt:hover {
+  background: color-mix(in srgb, var(--pr) 10%, transparent);
+}
+.nx-select-opt.on {
+  background: color-mix(in srgb, var(--pr) 16%, transparent);
+  color: var(--pr);
+  font-weight: 800;
+}
+.nx-select-opt svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  opacity: 0;
+  color: var(--pr);
+}
+.nx-select-opt.on svg {
+  opacity: 1;
+}
+
+/* Pulido de modales de Calendario (.dlg-p) */
+.dlg-p input[type="date"],
+.dlg-p input[type="time"],
+.dlg-p input[type="text"],
+.dlg-p textarea {
+  border-radius: 14px !important;
+  border: 1px solid color-mix(in srgb, var(--tx) 12%, transparent) !important;
+  background: color-mix(in srgb, var(--bg) 74%, var(--sf)) !important;
+  color: var(--tx) !important;
+  outline: none !important;
+}
+.dlg-p input:focus,
+.dlg-p textarea:focus {
+  border-color: var(--pr) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pr) 16%, transparent) !important;
+}
+.dlg-p .opt {
+  border-radius: 16px !important;
+  background: color-mix(in srgb, var(--soft) 60%, transparent);
 }
 
 /* 2. Tarjetas Más Delgadas (Modo Compacto) */
@@ -2708,6 +3063,7 @@ section[hidden] {
     gap: 14px !important;
     position: sticky !important;
     top: 96px !important;
+    min-width: 0 !important;
   }
 
   .desk-panel-card {
@@ -2717,6 +3073,7 @@ section[hidden] {
     background: var(--card) !important;
     border: 1px solid color-mix(in srgb, #ffffff 40%, var(--bd)) !important;
     box-shadow: 0 10px 28px rgba(0, 0, 0, 0.04), inset 0 1px 1px rgba(255, 255, 255, 0.6) !important;
+    overflow: hidden !important;
   }
 
   .desk-panel-hdr {
@@ -2757,6 +3114,9 @@ section[hidden] {
   .desk-visits-list {
     max-height: 180px !important;
     overflow-y: auto !important;
+    overflow-x: hidden !important;
+    padding-right: 4px !important;
+    scrollbar-width: thin !important;
   }
 
   .desk-visit-item {
@@ -2772,7 +3132,6 @@ section[hidden] {
   }
   .desk-visit-item:hover {
     background: color-mix(in srgb, var(--pr) 12%, transparent) !important;
-    transform: translateX(2px) !important;
   }
   .desk-visit-icon {
     width: 30px !important;
@@ -2807,6 +3166,9 @@ section[hidden] {
   .desk-alerts-list {
     max-height: 220px !important;
     overflow-y: auto !important;
+    overflow-x: hidden !important;
+    padding-right: 4px !important;
+    scrollbar-width: thin !important;
   }
 
   .desk-alert-item {
@@ -2954,7 +3316,7 @@ section[hidden] {
 
 /* Estilos de Impresión Limpios para Guardar en PDF */
 @media print {
-  nav, #nav, #navDra, header, .desk-kpi-row, .desk-sidebar-right, .btn-view-mode, .btn-filter-toggle, .filter-bar, #draAlBar, #draHistBar, #fabNew, #fabDra, #bMenu, .search-bar-row, #stats, .tabs2, #asisCarouselModal, .ag-fab-pencil, .ag-active-pill, .ag-dial-items, .ag-dial-backdrop, .chat-launcher-card {
+  nav, #nav, #navDra, header, .desk-kpi-row, .desk-sidebar-right, .btn-view-mode, .btn-filter-toggle, .nx-filter-backdrop, .nx-filter-panel, .nx-select-menu, #draAlBar, #draHistBar, #fabNew, #fabDra, #bMenu, .search-bar-row, #stats, .tabs2, #asisCarouselModal, .ag-fab-pencil, .ag-active-pill, .ag-dial-items, .ag-dial-backdrop, .chat-launcher-card {
     display: none !important;
   }
   body::before {
