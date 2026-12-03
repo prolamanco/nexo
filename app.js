@@ -58,8 +58,9 @@ $("#bInst").onclick=async()=>{if(!dp)return;dp.prompt();await dp.userChoice;dp=n
 if(/iphone|ipad|ipod/i.test(navigator.userAgent)&&!(matchMedia("(display-mode: standalone)").matches||navigator.standalone)&&!localStorage.getItem("ms_ios"))$("#iosTip").hidden=false;
 $("#iosX").onclick=()=>{$("#iosTip").hidden=true;localStorage.setItem("ms_ios","1")};
 // ---- Versionado, Actualizaciones (PWA) y Modo Mantenimiento ----
-const APP_VERSION = "4.0";
+const APP_VERSION = "4.1";
 const CHANGELOG_FALLBACK = [
+  { version: "4.1", date: "3 dic 2026", title: "Selector Rápido de Año y Mes en Calendarios", items: ["Ahora puedes tocar directamente el Mes o el Año en cualquier selector de fecha (incluyendo Fecha de nacimiento) para elegir rápidamente entre años y meses."] },
   { version: "4.0", date: "3 dic 2026", title: "Seguridad Clínica, Respaldos en Drive y Machote PDF Oficial (Cuestionario 1)", items: ["Seguridad reforzada: PIN de mantenimiento validado únicamente en servidor, correos sin texto clínico expuesto, cierre automático por inactividad (20 min), limpieza al cerrar sesión y auditoría de descargas/PDF.", "Copias de seguridad externas en Google Drive (manual desde Ajustes para la Dra. Lilliam y programable diaria automática con retención de 30 copias).", "Cuestionario No. 1 completo (Piloto) ahora rellena directamente encima del machote PDF oficial UCR-INISA y permite descargarlo o guardarlo privado en Google Drive."] },
   { version: "3.9", date: "3 dic 2026", title: "Filtros Centrados en PC y Selectores Integrados de Fecha, Hora y Expediente", items: ["En PC, el panel de Ordenar y filtrar ahora aparece centrado en pantalla sobre un fondo suavemente difuminado.", "Nuevo selector Liquid Glass integrado para Fecha (calendario mensual), Hora (selectores rápidos + hora y minutos) y selección de Expediente al programar visitas."] },
   { version: "3.8", date: "3 dic 2026", title: "Filtros en Panel, Selectores Liquid Glass y Calendario Limpio", items: ["En celular los filtros emergen desde abajo como hoja parcial deslizable; en PC flotan con animación tipo gota de agua desde el botón de filtros.", "Filtros más específicos: formulario exacto, avance BD/RedCap, creador/asistente, chips de periodo rápido y día exacto.", "Todos los menús desplegables de la app (filtros, calendario, tarjetas y ajustes) ahora tienen diseño integrado Liquid Glass.", "Calendario en PC más limpio (sin resumen KPI arriba en Visitas) y sin barra horizontal en Próximas Visitas.", "Al elegir «Finalizó» al registrar expediente, ahora se marcan automáticamente los formularios de la 4ª visita."] },
@@ -1322,10 +1323,11 @@ function closeNxPickerMenu(){
   }
   activePickerState = null;
 }
-function positionNxPickerMenu(anchorEl, menu, prefWidth){
+function positionNxPickerMenu(anchorEl, menu, prefWidth, exactMaxW = false){
   const r = anchorEl.getBoundingClientRect();
   const vw = window.innerWidth, vh = window.innerHeight;
-  const w = Math.min(Math.max(prefWidth || r.width, r.width), vw - 20);
+  const targetW = exactMaxW ? prefWidth : Math.max(prefWidth || r.width, r.width);
+  const w = Math.min(targetW, vw - 20);
   let left = r.left;
   if(left + w > vw - 10) left = Math.max(10, vw - w - 10);
   if(left < 10) left = 10;
@@ -1368,55 +1370,105 @@ function openNxDateMenu(btn, inp){
   let curIso = /^\d{4}-\d{2}-\d{2}$/.test(inp.value) ? inp.value : "";
   let [vy, vm] = (curIso || todayIso).split("-").map(Number);
   vm -= 1;
+  let calSubMode = "days";
 
   const paintCal = () => {
-    const first = new Date(vy, vm, 1);
-    const startOffset = (first.getDay() + 6) % 7; // Lunes = 0
-    const daysInMonth = new Date(vy, vm + 1, 0).getDate();
-    const prevDays = new Date(vy, vm, 0).getDate();
-    let cells = [];
-    for(let i = startOffset - 1; i >= 0; i--){
-      const dNum = prevDays - i;
-      const dObj = new Date(vy, vm - 1, dNum);
-      cells.push({ iso: dateToYMD(dObj), num: dNum, out: true });
-    }
-    for(let d = 1; d <= daysInMonth; d++){
-      const dObj = new Date(vy, vm, d);
-      cells.push({ iso: dateToYMD(dObj), num: d, out: false });
-    }
-    while(cells.length % 7 !== 0){
-      const nextIdx = cells.length - (startOffset + daysInMonth) + 1;
-      const dObj = new Date(vy, vm + 1, nextIdx);
-      cells.push({ iso: dateToYMD(dObj), num: dObj.getDate(), out: true });
-    }
-    menu.innerHTML = `
+    const hdr = `
       <div class="nx-cal-hdr">
-        <button type="button" class="nx-cal-nav" data-nxcal="-1" aria-label="Mes anterior">‹</button>
-        <b>${NX_MESES[vm]} ${vy}</b>
-        <button type="button" class="nx-cal-nav" data-nxcal="1" aria-label="Mes siguiente">›</button>
-      </div>
-      <div class="nx-cal-wds"><span>L</span><span>M</span><span>X</span><span>J</span><span>V</span><span>S</span><span>D</span></div>
-      <div class="nx-cal-days">
-        ${cells.map(c => `<button type="button" class="nx-cal-day${c.out?" is-out":""}${c.iso===todayIso?" is-today":""}${c.iso===curIso?" on":""}" data-nxday="${c.iso}">${c.num}</button>`).join("")}
-      </div>
+        <button type="button" class="nx-cal-nav" data-nxcal="-1" aria-label="Anterior">‹</button>
+        <div class="nx-cal-title-pills">
+          <button type="button" class="nx-cal-pill${calSubMode==="months"?" on":""}" data-nxcal-mode="months">${NX_MESES[vm]} ▾</button>
+          <button type="button" class="nx-cal-pill${calSubMode==="years"?" on":""}" data-nxcal-mode="years">${vy} ▾</button>
+        </div>
+        <button type="button" class="nx-cal-nav" data-nxcal="1" aria-label="Siguiente">›</button>
+      </div>`;
+    let bodyHtml = "";
+    if(calSubMode === "months"){
+      bodyHtml = `<div class="nx-cal-months-grid">
+        ${NX_MESES.map((nm, idx) => `<button type="button" class="nx-cal-my-btn${idx===vm?" on":""}" data-nxmonth="${idx}">${nm}</button>`).join("")}
+      </div>`;
+    } else if(calSubMode === "years"){
+      const maxY = Math.max(now.getFullYear() + 5, vy + 2);
+      const minY = Math.min(1940, vy - 5);
+      const yrs = [];
+      for(let y = maxY; y >= minY; y--) yrs.push(y);
+      bodyHtml = `<div class="nx-cal-years-grid">
+        ${yrs.map(y => `<button type="button" class="nx-cal-my-btn${y===vy?" on":""}" data-nxyear="${y}">${y}</button>`).join("")}
+      </div>`;
+    } else {
+      const first = new Date(vy, vm, 1);
+      const startOffset = (first.getDay() + 6) % 7;
+      const daysInMonth = new Date(vy, vm + 1, 0).getDate();
+      const prevDays = new Date(vy, vm, 0).getDate();
+      let cells = [];
+      for(let i = startOffset - 1; i >= 0; i--){
+        const dNum = prevDays - i;
+        const dObj = new Date(vy, vm - 1, dNum);
+        cells.push({ iso: dateToYMD(dObj), num: dNum, out: true });
+      }
+      for(let d = 1; d <= daysInMonth; d++){
+        const dObj = new Date(vy, vm, d);
+        cells.push({ iso: dateToYMD(dObj), num: d, out: false });
+      }
+      while(cells.length % 7 !== 0){
+        const nextIdx = cells.length - (startOffset + daysInMonth) + 1;
+        const dObj = new Date(vy, vm + 1, nextIdx);
+        cells.push({ iso: dateToYMD(dObj), num: dObj.getDate(), out: true });
+      }
+      bodyHtml = `
+        <div class="nx-cal-wds"><span>L</span><span>M</span><span>X</span><span>J</span><span>V</span><span>S</span><span>D</span></div>
+        <div class="nx-cal-days">
+          ${cells.map(c => `<button type="button" class="nx-cal-day${c.out?" is-out":""}${c.iso===todayIso?" is-today":""}${c.iso===curIso?" on":""}" data-nxday="${c.iso}">${c.num}</button>`).join("")}
+        </div>`;
+    }
+    menu.innerHTML = `${hdr}${bodyHtml}
       <div class="nx-cal-foot">
         <button type="button" data-nxcal-clear="1">Borrar</button>
         <button type="button" class="pri" data-nxcal-today="1">Hoy</button>
-      </div>
-    `;
+      </div>`;
+    if(calSubMode === "years"){
+      const activeY = menu.querySelector(".nx-cal-years-grid .on");
+      if(activeY) activeY.scrollIntoView({ block: "center" });
+    }
   };
   paintCal();
   activePickerState = { btn, inp, kind: "date" };
   btn.classList.add("open");
-  positionNxPickerMenu(btn, menu, 296);
+  positionNxPickerMenu(btn, menu, 310, true);
 
   menu.onclick = (e) => {
     e.stopPropagation();
+    const modeBtn = e.target.closest("[data-nxcal-mode]");
+    if(modeBtn){
+      const m = modeBtn.dataset.nxcalMode;
+      calSubMode = (calSubMode === m) ? "days" : m;
+      paintCal();
+      return;
+    }
+    const mBtn = e.target.closest("[data-nxmonth]");
+    if(mBtn){
+      vm = Number(mBtn.dataset.nxmonth);
+      calSubMode = "days";
+      paintCal();
+      return;
+    }
+    const yBtn = e.target.closest("[data-nxyear]");
+    if(yBtn){
+      vy = Number(yBtn.dataset.nxyear);
+      calSubMode = "days";
+      paintCal();
+      return;
+    }
     const nav = e.target.closest("[data-nxcal]");
     if(nav){
-      vm += Number(nav.dataset.nxcal);
-      if(vm < 0){ vm = 11; vy--; }
-      else if(vm > 11){ vm = 0; vy++; }
+      const dir = Number(nav.dataset.nxcal);
+      if(calSubMode === "years"){ vy += dir * 12; }
+      else if(calSubMode === "months"){ vy += dir; }
+      else {
+        vm += dir;
+        if(vm < 0){ vm = 11; vy--; }
+        else if(vm > 11){ vm = 0; vy++; }
+      }
       paintCal();
       return;
     }
@@ -1490,7 +1542,7 @@ function openNxTimeMenu(btn, inp){
   paintTime();
   activePickerState = { btn, inp, kind: "time" };
   btn.classList.add("open");
-  positionNxPickerMenu(btn, menu, 260);
+  positionNxPickerMenu(btn, menu, 268, true);
 
   menu.onclick = (e) => {
     e.stopPropagation();

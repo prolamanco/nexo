@@ -1,9 +1,17 @@
 {
-  "version": "4.0",
+  "version": "4.1",
   "date": "2026-12-03",
   "maintenance": false,
   "maintenanceMsg": "Estamos realizando mejoras en nexo. Volveremos en unos minutos.",
   "changelog": [
+    {
+      "version": "4.1",
+      "date": "3 dic 2026",
+      "title": "Selector Rápido de Año y Mes en Calendarios",
+      "items": [
+        "Ahora puedes tocar directamente el Mes o el Año en cualquier selector de fecha (incluyendo Fecha de nacimiento) para elegir rápidamente entre años y meses."
+      ]
+    },
     {
       "version": "4.0",
       "date": "3 dic 2026",

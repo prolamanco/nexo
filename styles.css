@@ -2631,6 +2631,64 @@ section[hidden] {
   text-transform: capitalize;
   color: var(--tx);
 }
+.nx-cal-title-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.nx-cal-pill {
+  padding: 5px 10px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--tx) 10%, transparent);
+  background: color-mix(in srgb, var(--soft) 72%, transparent);
+  color: var(--tx);
+  font: 800 13px/1.2 inherit;
+  text-transform: capitalize;
+  cursor: pointer;
+  transition: background 0.14s, border-color 0.14s, color 0.14s;
+}
+.nx-cal-pill:hover,
+.nx-cal-pill.on {
+  background: color-mix(in srgb, var(--pr) 15%, transparent);
+  border-color: color-mix(in srgb, var(--pr) 45%, transparent);
+  color: var(--pr);
+}
+.nx-cal-months-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 4px 0;
+}
+.nx-cal-years-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  max-height: 210px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 4px 2px;
+  scrollbar-width: thin;
+}
+.nx-cal-my-btn {
+  padding: 9px 4px;
+  border-radius: 11px;
+  border: 1px solid transparent;
+  background: color-mix(in srgb, var(--soft) 45%, transparent);
+  color: var(--tx);
+  font: 700 12.5px/1 inherit;
+  text-transform: capitalize;
+  cursor: pointer;
+  text-align: center;
+  transition: background 0.12s, color 0.12s;
+}
+.nx-cal-my-btn:hover {
+  background: color-mix(in srgb, var(--pr) 14%, transparent);
+}
+.nx-cal-my-btn.on {
+  background: linear-gradient(135deg, var(--pr), var(--fu));
+  color: #fff;
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--pr) 28%, transparent);
+}
 .nx-cal-nav {
   width: 32px;
   height: 32px;
