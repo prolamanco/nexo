@@ -1,9 +1,18 @@
 {
-  "version": "3.8",
+  "version": "3.9",
   "date": "2026-12-03",
   "maintenance": false,
   "maintenanceMsg": "Estamos realizando mejoras en nexo. Volveremos en unos minutos.",
   "changelog": [
+    {
+      "version": "3.9",
+      "date": "3 dic 2026",
+      "title": "Filtros Centrados en PC y Selectores Integrados de Fecha, Hora y Expediente",
+      "items": [
+        "En PC, el panel de Ordenar y filtrar ahora aparece centrado en pantalla sobre un fondo suavemente difuminado.",
+        "Nuevo selector Liquid Glass integrado para Fecha (calendario mensual), Hora (selectores rápidos + hora y minutos) y selección de Expediente al programar visitas."
+      ]
+    },
     {
       "version": "3.8",
       "date": "3 dic 2026",

@@ -58,8 +58,9 @@ $("#bInst").onclick=async()=>{if(!dp)return;dp.prompt();await dp.userChoice;dp=n
 if(/iphone|ipad|ipod/i.test(navigator.userAgent)&&!(matchMedia("(display-mode: standalone)").matches||navigator.standalone)&&!localStorage.getItem("ms_ios"))$("#iosTip").hidden=false;
 $("#iosX").onclick=()=>{$("#iosTip").hidden=true;localStorage.setItem("ms_ios","1")};
 // ---- Versionado, Actualizaciones (PWA) y Modo Mantenimiento ----
-const APP_VERSION = "3.8";
+const APP_VERSION = "3.9";
 const CHANGELOG_FALLBACK = [
+  { version: "3.9", date: "3 dic 2026", title: "Filtros Centrados en PC y Selectores Integrados de Fecha, Hora y Expediente", items: ["En PC, el panel de Ordenar y filtrar ahora aparece centrado en pantalla sobre un fondo suavemente difuminado.", "Nuevo selector Liquid Glass integrado para Fecha (calendario mensual), Hora (selectores rápidos + hora y minutos) y selección de Expediente al programar visitas."] },
   { version: "3.8", date: "3 dic 2026", title: "Filtros en Panel, Selectores Liquid Glass y Calendario Limpio", items: ["En celular los filtros emergen desde abajo como hoja parcial deslizable; en PC flotan con animación tipo gota de agua desde el botón de filtros.", "Filtros más específicos: formulario exacto, avance BD/RedCap, creador/asistente, chips de periodo rápido y día exacto.", "Todos los menús desplegables de la app (filtros, calendario, tarjetas y ajustes) ahora tienen diseño integrado Liquid Glass.", "Calendario en PC más limpio (sin resumen KPI arriba en Visitas) y sin barra horizontal en Próximas Visitas.", "Al elegir «Finalizó» al registrar expediente, ahora se marcan automáticamente los formularios de la 4ª visita."] },
   { version: "3.7", date: "30 nov 2026", title: "Registrar expediente y caché HTML mejorada", items: ["Ajustado el título principal y botones a «Registrar expediente».", "Mejora en el Service Worker para evitar que el navegador muestre un index.html viejo tras actualizar."] },
   { version: "3.6", date: "30 nov 2026", title: "Registro de expedientes", items: ["Actualizado el nombre de «Registrar reporte» a «Registrar expediente» y «Expedientes registrados» en formularios, historial y botones."] },
@@ -1286,13 +1287,337 @@ function enhanceSelect(sel){
   });
   syncCustomSelectLabel(sel);
 }
+// ---- Selectores Liquid Glass de Fecha, Hora y Expediente (#nxPickerMenu) ----
+let activePickerState = null;
+const NX_MESES = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+const NX_MESES_CORTO = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
+function closeNxPickerMenu(){
+  const menu = document.getElementById("nxPickerMenu");
+  if(menu) menu.hidden = true;
+  if(activePickerState && activePickerState.btn){
+    activePickerState.btn.classList.remove("open");
+  }
+  activePickerState = null;
+}
+function positionNxPickerMenu(anchorEl, menu, prefWidth){
+  const r = anchorEl.getBoundingClientRect();
+  const vw = window.innerWidth, vh = window.innerHeight;
+  const w = Math.min(Math.max(prefWidth || r.width, r.width), vw - 20);
+  let left = r.left;
+  if(left + w > vw - 10) left = Math.max(10, vw - w - 10);
+  if(left < 10) left = 10;
+  menu.style.width = Math.round(w) + "px";
+  menu.style.left = Math.round(left) + "px";
+  menu.style.top = "0px";
+  menu.style.visibility = "hidden";
+  menu.hidden = false;
+  const mh = menu.offsetHeight || 260;
+  const spaceBelow = vh - r.bottom - 12;
+  const spaceAbove = r.top - 12;
+  const openUp = spaceBelow < Math.min(mh, 240) && spaceAbove > spaceBelow;
+  const top = openUp ? Math.max(10, r.top - mh - 6) : Math.min(vh - mh - 10, r.bottom + 6);
+  menu.style.top = Math.round(top) + "px";
+  menu.style.visibility = "";
+}
+function formatDateLabel(iso){
+  if(!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return "Elegir fecha";
+  const [y,m,d] = iso.split("-").map(Number);
+  return `${d} ${NX_MESES_CORTO[m-1] || ""} ${y}`;
+}
+function syncDateBtnLabel(inp){
+  if(!inp || !inp._nxPickBtn) return;
+  const v = inp.value;
+  inp._nxPickBtn.classList.toggle("is-empty", !v);
+  const valEl = inp._nxPickBtn.querySelector(".nx-picker-val");
+  if(valEl) valEl.textContent = formatDateLabel(v);
+}
+function openNxDateMenu(btn, inp){
+  const menu = document.getElementById("nxPickerMenu");
+  if(!menu || !inp) return;
+  if(activePickerState && activePickerState.inp === inp && !menu.hidden){
+    closeNxPickerMenu();
+    return;
+  }
+  closeNxSelectMenu();
+  closeNxPickerMenu();
+  const now = new Date();
+  const todayIso = dateToYMD(now);
+  let curIso = /^\d{4}-\d{2}-\d{2}$/.test(inp.value) ? inp.value : "";
+  let [vy, vm] = (curIso || todayIso).split("-").map(Number);
+  vm -= 1;
+
+  const paintCal = () => {
+    const first = new Date(vy, vm, 1);
+    const startOffset = (first.getDay() + 6) % 7; // Lunes = 0
+    const daysInMonth = new Date(vy, vm + 1, 0).getDate();
+    const prevDays = new Date(vy, vm, 0).getDate();
+    let cells = [];
+    for(let i = startOffset - 1; i >= 0; i--){
+      const dNum = prevDays - i;
+      const dObj = new Date(vy, vm - 1, dNum);
+      cells.push({ iso: dateToYMD(dObj), num: dNum, out: true });
+    }
+    for(let d = 1; d <= daysInMonth; d++){
+      const dObj = new Date(vy, vm, d);
+      cells.push({ iso: dateToYMD(dObj), num: d, out: false });
+    }
+    while(cells.length % 7 !== 0){
+      const nextIdx = cells.length - (startOffset + daysInMonth) + 1;
+      const dObj = new Date(vy, vm + 1, nextIdx);
+      cells.push({ iso: dateToYMD(dObj), num: dObj.getDate(), out: true });
+    }
+    menu.innerHTML = `
+      <div class="nx-cal-hdr">
+        <button type="button" class="nx-cal-nav" data-nxcal="-1" aria-label="Mes anterior">‹</button>
+        <b>${NX_MESES[vm]} ${vy}</b>
+        <button type="button" class="nx-cal-nav" data-nxcal="1" aria-label="Mes siguiente">›</button>
+      </div>
+      <div class="nx-cal-wds"><span>L</span><span>M</span><span>X</span><span>J</span><span>V</span><span>S</span><span>D</span></div>
+      <div class="nx-cal-days">
+        ${cells.map(c => `<button type="button" class="nx-cal-day${c.out?" is-out":""}${c.iso===todayIso?" is-today":""}${c.iso===curIso?" on":""}" data-nxday="${c.iso}">${c.num}</button>`).join("")}
+      </div>
+      <div class="nx-cal-foot">
+        <button type="button" data-nxcal-clear="1">Borrar</button>
+        <button type="button" class="pri" data-nxcal-today="1">Hoy</button>
+      </div>
+    `;
+  };
+  paintCal();
+  activePickerState = { btn, inp, kind: "date" };
+  btn.classList.add("open");
+  positionNxPickerMenu(btn, menu, 296);
+
+  menu.onclick = (e) => {
+    e.stopPropagation();
+    const nav = e.target.closest("[data-nxcal]");
+    if(nav){
+      vm += Number(nav.dataset.nxcal);
+      if(vm < 0){ vm = 11; vy--; }
+      else if(vm > 11){ vm = 0; vy++; }
+      paintCal();
+      return;
+    }
+    const dayBtn = e.target.closest("[data-nxday]");
+    if(dayBtn){
+      inp.value = dayBtn.dataset.nxday;
+      inp.dispatchEvent(new Event("change", { bubbles: true }));
+      closeNxPickerMenu();
+      return;
+    }
+    if(e.target.closest("[data-nxcal-today]")){
+      inp.value = todayIso;
+      inp.dispatchEvent(new Event("change", { bubbles: true }));
+      closeNxPickerMenu();
+      return;
+    }
+    if(e.target.closest("[data-nxcal-clear]")){
+      inp.value = "";
+      inp.dispatchEvent(new Event("change", { bubbles: true }));
+      closeNxPickerMenu();
+    }
+  };
+}
+function syncTimeBtnLabel(inp){
+  if(!inp || !inp._nxPickBtn) return;
+  const v = inp.value;
+  inp._nxPickBtn.classList.toggle("is-empty", !v);
+  const valEl = inp._nxPickBtn.querySelector(".nx-picker-val");
+  if(valEl) valEl.textContent = v || "--:--";
+}
+function openNxTimeMenu(btn, inp){
+  const menu = document.getElementById("nxPickerMenu");
+  if(!menu || !inp) return;
+  if(activePickerState && activePickerState.inp === inp && !menu.hidden){
+    closeNxPickerMenu();
+    return;
+  }
+  closeNxSelectMenu();
+  closeNxPickerMenu();
+  let [curH, curM] = (inp.value && /^\d{2}:\d{2}$/.test(inp.value)) ? inp.value.split(":") : ["08", "00"];
+  const hours = Array.from({length: 15}, (_, i) => String(i + 6).padStart(2, "0"));
+  const mins = Array.from({length: 12}, (_, i) => String(i * 5).padStart(2, "0"));
+  const presets = ["07:30", "08:00", "09:00", "10:00", "14:00", "15:00"];
+
+  const paintTime = () => {
+    const valStr = `${curH}:${curM}`;
+    menu.innerHTML = `
+      <div class="nx-time-presets">
+        ${presets.map(t => `<button type="button" class="${t===valStr?"on":""}" data-nxpreset="${t}">${t}</button>`).join("")}
+      </div>
+      <div class="nx-time-cols">
+        <div>
+          <div class="nx-time-col-lbl">Hora</div>
+          <div class="nx-time-list">
+            ${hours.map(h => `<button type="button" class="nx-time-opt${h===curH?" on":""}" data-nxh="${h}">${h} h</button>`).join("")}
+          </div>
+        </div>
+        <div>
+          <div class="nx-time-col-lbl">Min</div>
+          <div class="nx-time-list">
+            ${mins.map(m => `<button type="button" class="nx-time-opt${m===curM?" on":""}" data-nxm="${m}">:${m}</button>`).join("")}
+          </div>
+        </div>
+      </div>
+      <div class="nx-cal-foot">
+        <button type="button" data-nxtime-clear="1">Sin hora</button>
+        <button type="button" class="pri" data-nxtime-done="1">Listo</button>
+      </div>
+    `;
+  };
+  paintTime();
+  activePickerState = { btn, inp, kind: "time" };
+  btn.classList.add("open");
+  positionNxPickerMenu(btn, menu, 260);
+
+  menu.onclick = (e) => {
+    e.stopPropagation();
+    const pre = e.target.closest("[data-nxpreset]");
+    if(pre){
+      inp.value = pre.dataset.nxpreset;
+      inp.dispatchEvent(new Event("change", { bubbles: true }));
+      closeNxPickerMenu();
+      return;
+    }
+    const hb = e.target.closest("[data-nxh]");
+    if(hb){
+      curH = hb.dataset.nxh;
+      inp.value = `${curH}:${curM}`;
+      inp.dispatchEvent(new Event("change", { bubbles: true }));
+      paintTime();
+      return;
+    }
+    const mb = e.target.closest("[data-nxm]");
+    if(mb){
+      curM = mb.dataset.nxm;
+      inp.value = `${curH}:${curM}`;
+      inp.dispatchEvent(new Event("change", { bubbles: true }));
+      paintTime();
+      return;
+    }
+    if(e.target.closest("[data-nxtime-clear]")){
+      inp.value = "";
+      inp.dispatchEvent(new Event("change", { bubbles: true }));
+      closeNxPickerMenu();
+      return;
+    }
+    if(e.target.closest("[data-nxtime-done]")){
+      inp.value = `${curH}:${curM}`;
+      inp.dispatchEvent(new Event("change", { bubbles: true }));
+      closeNxPickerMenu();
+    }
+  };
+}
+function openNxComboMenu(wrap, inp, toggleBtn, items){
+  const menu = document.getElementById("nxPickerMenu");
+  if(!menu || !inp) return;
+  closeNxSelectMenu();
+  const q = inp.value.trim().toUpperCase();
+  const list = q ? items.filter(x => x.toUpperCase().includes(q)) : items;
+  if(!list.length){
+    closeNxPickerMenu();
+    return;
+  }
+  menu.innerHTML = `<div class="nx-combo-grid">${list.map(x => `<button type="button" class="nx-combo-pill${x.toUpperCase()===q?" on":""}" data-nxcombo="${esc(x)}">${esc(x)}</button>`).join("")}</div>`;
+  activePickerState = { btn: toggleBtn, inp, kind: "combo" };
+  if(toggleBtn) toggleBtn.classList.add("open");
+  positionNxPickerMenu(wrap, menu, wrap.getBoundingClientRect().width);
+  menu.onclick = (e) => {
+    e.stopPropagation();
+    const pill = e.target.closest("[data-nxcombo]");
+    if(pill){
+      inp.value = pill.dataset.nxcombo;
+      inp.dispatchEvent(new Event("input", { bubbles: true }));
+      inp.dispatchEvent(new Event("change", { bubbles: true }));
+      closeNxPickerMenu();
+    }
+  };
+}
+function enhanceDateInput(inp){
+  if(!inp || inp.dataset.nxEnhanced === "1" || inp.dataset.nativePicker === "1") return;
+  if(inp.closest(".nx-picker-wrap")) return;
+  inp.dataset.nxEnhanced = "1";
+  const wrap = document.createElement("div");
+  wrap.className = "nx-picker-wrap";
+  if(inp.style.marginBottom){ wrap.style.marginBottom = inp.style.marginBottom; inp.style.marginBottom = ""; }
+  if(inp.style.flex){ wrap.style.flex = inp.style.flex; inp.style.flex = ""; }
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "nx-picker-btn";
+  btn.innerHTML = `<span class="nx-picker-val"></span><svg class="nx-picker-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>`;
+  inp.parentNode.insertBefore(wrap, inp);
+  wrap.appendChild(inp);
+  wrap.appendChild(btn);
+  inp.classList.add("nx-picker-native");
+  inp.tabIndex = -1;
+  inp.setAttribute("aria-hidden", "true");
+  inp._nxPickBtn = btn;
+
+  const desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
+  if(desc && desc.get && desc.set){
+    try{
+      Object.defineProperty(inp, "value", {
+        configurable: true,
+        get(){ return desc.get.call(this); },
+        set(v){ desc.set.call(this, v); syncDateBtnLabel(this); }
+      });
+    }catch(ex){}
+  }
+  inp.addEventListener("change", () => syncDateBtnLabel(inp));
+  btn.addEventListener("click", (e) => { e.stopPropagation(); openNxDateMenu(btn, inp); });
+  syncDateBtnLabel(inp);
+}
+function enhanceTimeInput(inp){
+  if(!inp || inp.dataset.nxEnhanced === "1" || inp.dataset.nativePicker === "1") return;
+  if(inp.closest(".nx-picker-wrap")) return;
+  inp.dataset.nxEnhanced = "1";
+  const wrap = document.createElement("div");
+  wrap.className = "nx-picker-wrap";
+  if(inp.style.marginBottom){ wrap.style.marginBottom = inp.style.marginBottom; inp.style.marginBottom = ""; }
+  if(inp.style.flex){ wrap.style.flex = inp.style.flex; inp.style.flex = ""; }
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "nx-picker-btn";
+  btn.innerHTML = `<span class="nx-picker-val"></span><svg class="nx-picker-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>`;
+  inp.parentNode.insertBefore(wrap, inp);
+  wrap.appendChild(inp);
+  wrap.appendChild(btn);
+  inp.classList.add("nx-picker-native");
+  inp.tabIndex = -1;
+  inp.setAttribute("aria-hidden", "true");
+  inp._nxPickBtn = btn;
+
+  const desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
+  if(desc && desc.get && desc.set){
+    try{
+      Object.defineProperty(inp, "value", {
+        configurable: true,
+        get(){ return desc.get.call(this); },
+        set(v){ desc.set.call(this, v); syncTimeBtnLabel(this); }
+      });
+    }catch(ex){}
+  }
+  inp.addEventListener("change", () => syncTimeBtnLabel(inp));
+  btn.addEventListener("click", (e) => { e.stopPropagation(); openNxTimeMenu(btn, inp); });
+  syncTimeBtnLabel(inp);
+}
 function enhanceAllSelects(root = document){
   if(!root || !root.querySelectorAll) return;
   root.querySelectorAll("select:not([data-nx-enhanced='1'])").forEach(enhanceSelect);
+  root.querySelectorAll("input[type='date']:not([data-nx-enhanced='1'])").forEach(enhanceDateInput);
+  root.querySelectorAll("input[type='time']:not([data-nx-enhanced='1'])").forEach(enhanceTimeInput);
 }
 window.enhanceAllSelects = enhanceAllSelects;
+document.addEventListener("reset", (e) => {
+  const f = e.target;
+  if(!f || !f.querySelectorAll) return;
+  setTimeout(() => {
+    f.querySelectorAll("select[data-nx-enhanced='1']").forEach(syncCustomSelectLabel);
+    f.querySelectorAll("input[type='date'][data-nx-enhanced='1']").forEach(syncDateBtnLabel);
+    f.querySelectorAll("input[type='time'][data-nx-enhanced='1']").forEach(syncTimeBtnLabel);
+  }, 0);
+});
 
-// ---- Panel Flotante (PC gota de agua) / Bottom Sheet (Celular) de Filtros ----
+// ---- Panel Flotante (PC centrado) / Bottom Sheet (Celular) de Filtros ----
 function positionFilterPanel(){
   const panel = document.getElementById("nxFilterPanel");
   const backdrop = document.getElementById("nxFilterBackdrop");
@@ -1301,31 +1626,14 @@ function positionFilterPanel(){
   panel.classList.toggle("is-sheet", isMobile);
   panel.classList.toggle("is-bubble", !isMobile);
   if(backdrop) backdrop.hidden = false;
-  if(isMobile){
-    panel.style.top = "";
-    panel.style.left = "";
-    panel.style.right = "";
-    panel.style.removeProperty("--drop-origin");
-    return;
-  }
-  const dom = FILTER_DOM_MAP[activeFilterScope];
-  const btn = dom ? document.querySelector(dom.btn) : null;
-  if(!btn) return;
-  const br = btn.getBoundingClientRect();
-  const vw = window.innerWidth, vh = window.innerHeight;
-  const pw = Math.min(550, vw - 32);
-  let left = br.right - pw;
-  if(left < 16) left = 16;
-  if(left + pw > vw - 16) left = Math.max(16, vw - pw - 16);
-  const top = Math.min(br.bottom + 10, Math.max(16, vh - 420));
-  const originX = Math.max(24, Math.min(pw - 24, (br.left + br.width / 2) - left));
-  panel.style.left = Math.round(left) + "px";
-  panel.style.right = "auto";
-  panel.style.top = Math.round(top) + "px";
-  panel.style.setProperty("--drop-origin", Math.round(originX) + "px 0px");
+  panel.style.top = "";
+  panel.style.left = "";
+  panel.style.right = "";
+  panel.style.removeProperty("--drop-origin");
 }
 function closeFilterPanel(){
   closeNxSelectMenu();
+  closeNxPickerMenu();
   const prev = activeFilterScope;
   activeFilterScope = null;
   Object.keys(FILTER_STATE).forEach(k => { FILTER_STATE[k].open = false; });
@@ -1832,7 +2140,7 @@ function openVisitDetailSheet(id,kind="visita"){
       <button type="button" class="danger" id="evBtnDel">${ic("out")}<span>Quitar fecha</span></button>
     </div>
   </div>`;
-  const close=()=>{o.classList.add("out");setTimeout(()=>o.remove(),280)};
+  const close=()=>{closeNxPickerMenu();closeNxSelectMenu();o.classList.add("out");setTimeout(()=>o.remove(),280)};
   o.onclick=async e=>{
     if(e.target===o||e.target.closest("[data-x]"))return close();
     if(e.target.closest("#evBtnEdit")){const b=o.querySelector("#evEditBox");b.hidden=!b.hidden;return}
@@ -1885,8 +2193,10 @@ function openQuickAddVisit(isoDate){
     <div class="row"><b>Programar visita en calendario</b><span class="sp"></span><button type="button" class="ib" data-x="1" style="width:34px;height:34px">✕</button></div>
     <div>
       <label class="f">Expediente</label>
-      <input type="text" id="qaExp" list="qaExpList" placeholder="Ej. CRM01" autocapitalize="characters" required>
-      <datalist id="qaExpList">${exps.map(x=>`<option value="${esc(x)}">`).join("")}</datalist>
+      <div class="nx-combo-wrap" id="qaExpWrap">
+        <input type="text" id="qaExp" placeholder="Ej. CRM01" autocapitalize="characters" autocomplete="off" required>
+        <button type="button" class="nx-combo-toggle" id="qaExpToggle" aria-label="Ver expedientes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
+      </div>
     </div>
     <div class="row" style="flex-wrap:nowrap">
       <div style="flex:2"><label class="f">Fecha de visita</label><input type="date" id="qaDate" value="${esc(dIso)}"></div>
@@ -1912,7 +2222,7 @@ function openQuickAddVisit(isoDate){
       <button type="button" class="btn" id="qaSubmit">Guardar visita</button>
     </div>
   </div>`;
-  const close=()=>{o.classList.add("out");setTimeout(()=>o.remove(),280)};
+  const close=()=>{closeNxPickerMenu();closeNxSelectMenu();o.classList.add("out");setTimeout(()=>o.remove(),280)};
   o.onclick=async e=>{
     if(e.target===o||e.target.closest("[data-x]"))return close();
     if(e.target.closest("#qaSubmit")){
@@ -1962,6 +2272,23 @@ function openQuickAddVisit(isoDate){
   };
   document.body.appendChild(o);
   enhanceAllSelects(o);
+  const qaExpEl = o.querySelector("#qaExp");
+  const qaExpWrap = o.querySelector("#qaExpWrap");
+  const qaExpTog = o.querySelector("#qaExpToggle");
+  if(qaExpEl && qaExpWrap){
+    if(qaExpTog){
+      qaExpTog.onclick = (ev) => {
+        ev.stopPropagation();
+        if(activePickerState && activePickerState.inp === qaExpEl && !document.getElementById("nxPickerMenu").hidden){
+          closeNxPickerMenu();
+        } else {
+          openNxComboMenu(qaExpWrap, qaExpEl, qaExpTog, exps);
+        }
+      };
+    }
+    qaExpEl.addEventListener("input", () => openNxComboMenu(qaExpWrap, qaExpEl, qaExpTog, exps));
+    qaExpEl.addEventListener("click", (ev) => { ev.stopPropagation(); openNxComboMenu(qaExpWrap, qaExpEl, qaExpTog, exps); });
+  }
   setTimeout(()=>o.querySelector("#qaExp")?.focus(),80);
 }
 
@@ -2591,6 +2918,9 @@ document.addEventListener("click",(e)=>{
   if(!e.target.closest(".nx-select-wrap,#nxSelectMenu")){
     closeNxSelectMenu();
   }
+  if(!e.target.closest(".nx-picker-wrap,.nx-combo-wrap,#nxPickerMenu")){
+    closeNxPickerMenu();
+  }
   const fClose=e.target.closest("[data-fclose]");
   if(fClose){closeFilterPanel();return;}
   const fPeriod=e.target.closest("[data-fperiod]");
@@ -2729,6 +3059,7 @@ if(bHeaderCsv) bHeaderCsv.onclick = exportDBtoCSV;
 
 window.addEventListener("resize", () => {
   closeNxSelectMenu();
+  closeNxPickerMenu();
   if(activeFilterScope) positionFilterPanel();
   if(window.innerWidth >= 1024 && typeof renderDesktopDashboard === "function") {
     renderDesktopDashboard();
@@ -2736,6 +3067,7 @@ window.addEventListener("resize", () => {
 });
 window.addEventListener("keydown",(e)=>{
   if(e.key==="Escape"){
+    if(activePickerState){closeNxPickerMenu();return;}
     if(activeSelectState){closeNxSelectMenu();return;}
     if(activeFilterScope){closeFilterPanel();return;}
     if(isCarouselOpen){closeAsisCarousel();return;}
