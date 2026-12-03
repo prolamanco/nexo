@@ -107,11 +107,19 @@ vs.innerHTML=`<div id="setHub">
     </div>
     <button type="button" class="ghost" id="maintExitBypassBtn" style="width:100%;margin-top:10px" hidden>Salir del modo prueba en este dispositivo</button>
   </div>
+</div>
+<div class="spg" id="pg-backup" hidden>${back}
+<div class="card">
+  <b style="font-size:16px">Copia de seguridad en Google Drive</b>
+  <p class="mu s" style="margin:6px 0 12px">Genera una copia completa independiente de toda la base de datos (Registros, Avances, Alertas, Usuarios y Auditoría) en la carpeta privada <b>nexo · Respaldos Automaticos</b> de Google Drive. Se conservan las últimas 30 copias.</p>
+  <button type="button" class="btn" id="backupRunBtn">Crear respaldo ahora en Drive</button>
+  <p class="mu s" id="backupStatusTxt" style="margin-top:10px"></p>
+</div>
 </div>`;
 $("#pg-notif").append($("#cfg"));
 $("#modeCard").append($("#modeTabs"));$("#pg-theme").append($("#themeBox"));
 const mk=(el,ico,t,sub,cls)=>{el.className="srow"+(cls?" "+cls:"");el.innerHTML=`<span class="sico">${ic(ico)}</span><span class="stx"><b>${t}</b><small>${sub}</small></span>`;$("#setApp").append(el)};
-$("#setApp").insertAdjacentHTML("beforeend", row("updates","refresh","Actualizaciones y novedades","Versión v"+(window.APP_VERSION||"3.4")+" · ¿Qué hay de nuevo?") + row("maint","wrench","Modo mantenimiento (Admin)","Pausar app para probar cambios"));
+$("#setApp").insertAdjacentHTML("beforeend", row("updates","refresh","Actualizaciones y novedades","Versión v"+(window.APP_VERSION||"4.0")+" · ¿Qué hay de nuevo?") + `<div id="rowBackup" hidden>${row("backup","down","Respaldo externo en Drive","Guardar copia de seguridad de la base")}</div>` + row("maint","wrench","Modo mantenimiento (Admin)","Pausar app para probar cambios"));
 const updRowEl = $("#setApp [data-go=updates] .chev");
 if(updRowEl) updRowEl.insertAdjacentHTML("beforebegin", '<span id="setUpdBadge" class="srow-badge" hidden></span>');
 const maintRowEl = $("#setApp [data-go=maint] .chev");
@@ -122,7 +130,7 @@ mk($("#bOut"),"out","Cerrar sesión","Salir de tu cuenta","danger");
 $("#bCfg")?.remove();$("#bSwitch")?.remove();
 $("#bTheme").style.display="none";$("#bMenu").style.display="none";
 
-const pages=["pass","user","team","notif","theme","feed","updates","maint"];
+const pages=["pass","user","team","notif","theme","feed","updates","maint","backup"];
 const marks=on=>document.querySelectorAll("nav button").forEach(b=>{if(b.dataset.act==="settings")b.classList.toggle("on",on);else if(on)b.classList.remove("on")});
 
 // ----- Lógica de Gestión de Usuarios -----
@@ -238,7 +246,7 @@ if(id==="maint"){if(typeof checkAppStatus==="function")checkAppStatus();if(typeo
 scrollTo({top:0,behavior:"smooth"})}
 window.openSet=page=>{if(window.hideAlertForm)hideAlertForm();
 document.querySelectorAll("#app section").forEach(x=>x.hidden=true);vs.hidden=false;marks(true);
-$("#bSheet").hidden=role!=="asis";if($("#rowTeam"))$("#rowTeam").hidden=role!=="dra";$("#meTxt").textContent=ME?`${ME.name} · ${ME.user}`:"";show(page||null);if(typeof updateDesktopChrome==="function")updateDesktopChrome()};
+$("#bSheet").hidden=role!=="asis";if($("#rowTeam"))$("#rowTeam").hidden=role!=="dra";if($("#rowBackup"))$("#rowBackup").hidden=role!=="dra";$("#meTxt").textContent=ME?`${ME.name} · ${ME.user}`:"";show(page||null);if(typeof updateDesktopChrome==="function")updateDesktopChrome()};
 window.closeSet=()=>{if(vs.hidden)return;vs.hidden=true;marks(false);if(role==="asis")$("#vAsis").hidden=false;if(typeof updateDesktopChrome==="function")updateDesktopChrome()};
 vs.addEventListener("click",e=>{const g=e.target.closest("[data-go]");if(g)return show(g.dataset.go);if(e.target.closest(".sback"))show(null)});
 document.querySelectorAll("nav [data-act=settings]").forEach(b=>b.addEventListener("click",()=>openSet()));
@@ -361,8 +369,7 @@ $("#maintUnlockBtn").onclick = async () => {
   try{
     const d = await api({ action: "verifyMaintPin", pin });
     if(d && d.ok) ok = true;
-    else if(d && d.error === "Acción desconocida" && pin === "2026") ok = true;
-  }catch(e){ if(pin === "2026") ok = true; }
+  }catch(e){}
   b.disabled = false; b.textContent = "Desbloquear control";
   if(ok){
     sessionStorage.setItem("ms_maint_pin", pin);
@@ -411,6 +418,20 @@ $("#maintExitBypassBtn").onclick = () => {
   sessionStorage.removeItem("ms_maint_bypass");
   localStorage.removeItem("ms_maint_bypass_ok");
   if(typeof applyMaintUI === "function") applyMaintUI();
+};
+if($("#backupRunBtn")) $("#backupRunBtn").onclick = async () => {
+  const b = $("#backupRunBtn"), st = $("#backupStatusTxt");
+  b.disabled = true; b.textContent = "Creando copia en Drive…";
+  if(st) st.textContent = "";
+  const d = await api({ action: "runBackup" });
+  b.disabled = false; b.textContent = "Crear respaldo ahora en Drive";
+  if(d && d.ok){
+    toast("✓ Respaldo guardado en Google Drive");
+    if(st) st.textContent = `✓ Guardado como «${d.name}» en la carpeta «${d.folder}» (${d.kept} copias conservadas).`;
+  } else {
+    toast((d && d.error) || "Actualiza Seguridad.gs en Apps Script para crear respaldos", "err");
+    if(st) st.textContent = (d && d.error) || "No se pudo completar el respaldo.";
+  }
 };
 syncRole();
 if(TOK)start();else{$("#app").hidden=true;$("#login").hidden=false}

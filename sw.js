@@ -1,4 +1,4 @@
-const CACHE_NAME = "nexo-cache-v3.9";
+const CACHE_NAME = "nexo-cache-v4.0";
 const CORE_ASSETS = [
   "./",
   "./index.html",
@@ -6,6 +6,8 @@ const CORE_ASSETS = [
   "./app.js",
   "./forms.js",
   "./settings.js",
+  "./lib/pdf-lib.min.js",
+  "./machotes/cuestionario1.pdf",
   "./version.json"
 ];
 

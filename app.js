@@ -58,8 +58,9 @@ $("#bInst").onclick=async()=>{if(!dp)return;dp.prompt();await dp.userChoice;dp=n
 if(/iphone|ipad|ipod/i.test(navigator.userAgent)&&!(matchMedia("(display-mode: standalone)").matches||navigator.standalone)&&!localStorage.getItem("ms_ios"))$("#iosTip").hidden=false;
 $("#iosX").onclick=()=>{$("#iosTip").hidden=true;localStorage.setItem("ms_ios","1")};
 // ---- Versionado, Actualizaciones (PWA) y Modo Mantenimiento ----
-const APP_VERSION = "3.9";
+const APP_VERSION = "4.0";
 const CHANGELOG_FALLBACK = [
+  { version: "4.0", date: "3 dic 2026", title: "Seguridad Clínica, Respaldos en Drive y Machote PDF Oficial (Cuestionario 1)", items: ["Seguridad reforzada: PIN de mantenimiento validado únicamente en servidor, correos sin texto clínico expuesto, cierre automático por inactividad (20 min), limpieza al cerrar sesión y auditoría de descargas/PDF.", "Copias de seguridad externas en Google Drive (manual desde Ajustes para la Dra. Lilliam y programable diaria automática con retención de 30 copias).", "Cuestionario No. 1 completo (Piloto) ahora rellena directamente encima del machote PDF oficial UCR-INISA y permite descargarlo o guardarlo privado en Google Drive."] },
   { version: "3.9", date: "3 dic 2026", title: "Filtros Centrados en PC y Selectores Integrados de Fecha, Hora y Expediente", items: ["En PC, el panel de Ordenar y filtrar ahora aparece centrado en pantalla sobre un fondo suavemente difuminado.", "Nuevo selector Liquid Glass integrado para Fecha (calendario mensual), Hora (selectores rápidos + hora y minutos) y selección de Expediente al programar visitas."] },
   { version: "3.8", date: "3 dic 2026", title: "Filtros en Panel, Selectores Liquid Glass y Calendario Limpio", items: ["En celular los filtros emergen desde abajo como hoja parcial deslizable; en PC flotan con animación tipo gota de agua desde el botón de filtros.", "Filtros más específicos: formulario exacto, avance BD/RedCap, creador/asistente, chips de periodo rápido y día exacto.", "Todos los menús desplegables de la app (filtros, calendario, tarjetas y ajustes) ahora tienen diseño integrado Liquid Glass.", "Calendario en PC más limpio (sin resumen KPI arriba en Visitas) y sin barra horizontal en Próximas Visitas.", "Al elegir «Finalizó» al registrar expediente, ahora se marcan automáticamente los formularios de la 4ª visita."] },
   { version: "3.7", date: "30 nov 2026", title: "Registrar expediente y caché HTML mejorada", items: ["Ajustado el título principal y botones a «Registrar expediente».", "Mejora en el Service Worker para evitar que el navegador muestre un index.html viejo tras actualizar."] },
@@ -202,8 +203,7 @@ window.checkAppStatus = checkAppStatus;
       const r = await fetch(API, { method: "POST", headers: {"Content-Type":"text/plain;charset=utf-8"}, body: JSON.stringify({ action: "verifyMaintPin", pin }) });
       const d = await r.json();
       if(d && d.ok) ok = true;
-      else if(d && d.error === "Acción desconocida" && pin.trim() === "2026") ok = true;
-    }catch(e){ if(pin.trim() === "2026") ok = true; }
+    }catch(e){}
     if(ok){
       sessionStorage.setItem("ms_maint_bypass", "1");
       sessionStorage.setItem("ms_maint_pin", pin.trim());
@@ -366,7 +366,30 @@ async function loadAlertPrefs(){try{const d=await api({action:"read",tipo:"prefe
 // ---- Datos ----
 async function api(o){try{const r=await fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({...o,token:TOK}),signal:AbortSignal.timeout?AbortSignal.timeout(25000):undefined}),d=await r.json();if(d&&d.error==="auth"){logout(true);return null}return d}catch(e){return null}}
 async function post(o){const d=await api(o);return !!(d&&d.ok)}
-function logout(exp){if(!TOK&&!exp)return;try{if(!exp)api({action:"logout"})}catch(e){}["ms_tok","ms_me","ms_role"].forEach(k=>localStorage.removeItem(k));if(exp)toast("Tu sesión terminó. Inicia sesión de nuevo","err");setTimeout(()=>location.reload(),exp?900:300)}
+function logout(exp, customMsg, wipeDrafts){
+  if(!TOK&&!exp)return;
+  try{if(!exp)api({action:"logout"})}catch(e){}
+  ["ms_tok","ms_me","ms_role","ms_maint_bypass_ok"].forEach(k=>localStorage.removeItem(k));
+  ["ms_maint_pin","ms_maint_bypass"].forEach(k=>sessionStorage.removeItem(k));
+  if(!exp || wipeDrafts){ localStorage.removeItem("ms_forms"); }
+  DB=[];ALERTS=[];TOK="";ME=null;
+  if(exp)toast(customMsg||"Tu sesión terminó. Inicia sesión de nuevo","err");
+  setTimeout(()=>location.reload(),exp?900:300);
+}
+{
+  const IDLE_LIMIT_MS = 20 * 60 * 1000;
+  let idleTimer = null;
+  const resetIdle = () => {
+    clearTimeout(idleTimer);
+    if(!TOK) return;
+    idleTimer = setTimeout(() => {
+      if(TOK) logout(true, "Sesión cerrada por inactividad (20 min) para proteger los datos clínicos", true);
+    }, IDLE_LIMIT_MS);
+  };
+  ["pointerdown","keydown","touchstart","scroll"].forEach(ev => window.addEventListener(ev, resetIdle, { passive: true }));
+  window._resetIdleTimer = resetIdle;
+  resetIdle();
+}
 async function load(){let ok=true;checkAppStatus();
 try{const d=await api({action:"read",tipo:""});if(!Array.isArray(d))throw 0;
 const prev=new Set(DB.map(x=>x.id));
@@ -2423,9 +2446,11 @@ function exportDBtoCSV(){
     URL.revokeObjectURL(url);
   }, 2000);
   toast("Reporte CSV descargado con éxito");
+  try{if(TOK)api({action:"auditEvent",tipo:"EXPORT_CSV",detalle:DB.length+" expedientes"})}catch(e){}
 }
 
 function exportToPDF(){
+  try{if(TOK)api({action:"auditEvent",tipo:"EXPORT_PDF",detalle:(role==="dra"?draTab:tab)})}catch(e){}
   window.print();
 }
 

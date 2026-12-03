@@ -1,9 +1,19 @@
 {
-  "version": "3.9",
+  "version": "4.0",
   "date": "2026-12-03",
   "maintenance": false,
   "maintenanceMsg": "Estamos realizando mejoras en nexo. Volveremos en unos minutos.",
   "changelog": [
+    {
+      "version": "4.0",
+      "date": "3 dic 2026",
+      "title": "Seguridad Clínica, Respaldos en Drive y Machote PDF Oficial (Cuestionario 1)",
+      "items": [
+        "Seguridad reforzada: PIN de mantenimiento validado únicamente en servidor, correos sin texto clínico expuesto, cierre automático por inactividad (20 min), limpieza al cerrar sesión y auditoría de descargas/PDF.",
+        "Copias de seguridad externas en Google Drive (manual desde Ajustes para la Dra. Lilliam y programable diaria automática con retención de 30 copias).",
+        "Cuestionario No. 1 completo (Piloto) ahora rellena directamente encima del machote PDF oficial UCR-INISA y permite descargarlo o guardarlo privado en Google Drive."
+      ]
+    },
     {
       "version": "3.9",
       "date": "3 dic 2026",
