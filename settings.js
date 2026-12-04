@@ -239,7 +239,7 @@ $("#uList").onclick=async e=>{
 
 function show(id){$("#setHub").hidden=!!id;pages.forEach(p=>$("#pg-"+p).hidden=p!==id);
 if(id==="team")loadTeamUsers();
-if(id==="notif"){$("#cfg").hidden=false;$("#assistantNotifySettings").hidden=role!=="asis";$("#draNotifySettings").hidden=role!=="dra";if(typeof mailUI==="function")mailUI();if(role==="dra"&&typeof loadAlertPrefs==="function")loadAlertPrefs()}
+if(id==="notif"){$("#cfg").hidden=false;$("#assistantNotifySettings").hidden=role!=="asis";$("#draNotifySettings").hidden=role!=="dra";if(typeof mailUI==="function")mailUI();if(role==="dra"&&typeof loadAlertPrefs==="function")loadAlertPrefs();if(typeof loadTgPrefs==="function")loadTgPrefs()}
 if(id==="theme"){$("#themeBox").hidden=false;if(typeof thUI==="function")thUI()}
 if(id==="updates"){if(typeof refreshUpdatesUI==="function")refreshUpdatesUI();if(typeof checkForUpdates==="function")checkForUpdates(false)}
 if(id==="maint"){if(typeof checkAppStatus==="function")checkAppStatus();if(typeof refreshMaintUI==="function")refreshMaintUI()}
@@ -433,6 +433,90 @@ if($("#backupRunBtn")) $("#backupRunBtn").onclick = async () => {
     if(st) st.textContent = (d && d.error) || "No se pudo completar el respaldo.";
   }
 };
+
+// ----- Avisos y vinculación segura con Telegram -----
+function applyTgUI(d){
+  const tag = $("#tgStatusTag"), msg = $("#tgStatusMsg"), en = $("#tgEnableOpt"), sec = $("#tgSecOpt"), secWrap = $("#tgSecWrap");
+  const uIn = $("#tgUserIn"), autoBtn = $("#tgAutoLinkBtn"), vBox = $("#tgVerifyBox"), vCode = $("#tgCodeTxt"), linkedActs = $("#tgLinkedActions");
+  const botU = (d && d.botUser) || "nexoprola_bot";
+  if($("#tgBotName")) $("#tgBotName").textContent = "@" + botU;
+  if($("#tgBotLink")) $("#tgBotLink").href = "https://t.me/" + botU;
+  const initData = (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData) || "";
+  if(autoBtn) autoBtn.hidden = !initData;
+  if(!d || !d.ok){
+    if(tag){ tag.textContent = "Sin conectar"; tag.className = "tag"; }
+    if(msg) msg.textContent = "Actualiza Seguridad.gs para habilitar los avisos por Telegram.";
+    return;
+  }
+  if(en) en.checked = !!d.enabled;
+  if(sec) sec.checked = !!d.secAlerts;
+  const hasAdmin = role === "dra" || !!sessionStorage.getItem("ms_maint_pin") || !!d.secAlerts;
+  if(secWrap) secWrap.hidden = !hasAdmin;
+  if(uIn && d.tgUser && document.activeElement !== uIn) uIn.value = "@" + d.tgUser;
+  if(linkedActs) linkedActs.hidden = !d.linked;
+  if(vBox){
+    const showCodeBox = !!(d.pendingCode && !d.linked);
+    vBox.hidden = !showCodeBox;
+    if(vCode && showCodeBox) vCode.textContent = d.pendingCode;
+  }
+  if(tag){
+    if(d.linked){ tag.textContent = d.enabled ? "✓ Vinculado" : "Pausado"; tag.className = "tag " + (d.enabled ? "lime" : "co"); }
+    else if(d.pendingCode){ tag.textContent = "Falta verificar"; tag.className = "tag co"; }
+    else { tag.textContent = "Sin vincular"; tag.className = "tag"; }
+  }
+  if(msg){
+    if(!d.configured) msg.textContent = "Falta guardar TELEGRAM_BOT_TOKEN en Propiedades del Script de Apps Script (privado fuera de GitHub).";
+    else if(d.linked) msg.textContent = `Vinculado con ${d.tgUser ? "@" + d.tgUser : "tu Telegram"}. ${d.enabled ? "Recibirás avisos privados aquí." : "Los avisos están pausados."}`;
+    else if(d.pendingCode) msg.textContent = `Envía ${d.pendingCode} a @${botU} en Telegram y luego presiona Verificar vínculo.`;
+    else msg.textContent = "Escribe tu @usuario de Telegram y guarda para vincular de forma privada.";
+  }
+}
+async function loadTgPrefs(){
+  if(!TOK) return;
+  const d = await api({ action: "tgPrefs", op: "get" });
+  applyTgUI(d);
+}
+window.loadTgPrefs = loadTgPrefs;
+
+async function saveTgPrefs(useInitData){
+  const uVal = ($("#tgUserIn")?.value || "").trim();
+  const enVal = !!$("#tgEnableOpt")?.checked;
+  const secVal = $("#tgSecWrap") && !$("#tgSecWrap").hidden ? !!$("#tgSecOpt")?.checked : undefined;
+  const pin = sessionStorage.getItem("ms_maint_pin") || "";
+  const initData = useInitData ? ((window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData) || "") : "";
+  const b = useInitData ? $("#tgAutoLinkBtn") : $("#tgSaveBtn");
+  if(b) b.disabled = true;
+  const d = await api({ action: "tgPrefs", op: "save", tgUser: uVal, enabled: enVal, secAlerts: secVal, pin, initData });
+  if(b) b.disabled = false;
+  if(d && d.ok){
+    applyTgUI(d);
+    toast(d.linked ? "✓ Telegram vinculado y guardado" : (d.pendingCode ? "Código generado · envíalo al bot" : "Preferencias de Telegram guardadas"));
+  } else {
+    toast((d && d.error) || "No se pudo guardar la configuración de Telegram", "err");
+  }
+}
+if($("#tgSaveBtn")) $("#tgSaveBtn").onclick = () => saveTgPrefs(false);
+if($("#tgAutoLinkBtn")) $("#tgAutoLinkBtn").onclick = () => saveTgPrefs(true);
+if($("#tgVerifyBtn")) $("#tgVerifyBtn").onclick = async () => {
+  const b = $("#tgVerifyBtn"); b.disabled = true; b.textContent = "Verificando…";
+  const d = await api({ action: "tgPrefs", op: "verifyCode", code: ($("#tgCodeTxt")?.textContent || "").trim() });
+  b.disabled = false; b.textContent = "Verificar vínculo";
+  if(d && d.ok){ applyTgUI(d); toast("✓ Cuenta de Telegram vinculada"); }
+  else toast((d && d.error) || "No se encontró el código en el bot aún", "err");
+};
+if($("#tgTestBtn")) $("#tgTestBtn").onclick = async () => {
+  const b = $("#tgTestBtn"); b.disabled = true;
+  const d = await api({ action: "tgPrefs", op: "test" });
+  b.disabled = false;
+  if(d && d.ok) toast("✓ Mensaje de prueba enviado a tu Telegram");
+  else toast((d && d.error) || "No se pudo enviar la prueba", "err");
+};
+if($("#tgUnlinkBtn")) $("#tgUnlinkBtn").onclick = async () => {
+  if(!confirm("¿Desvincular tu cuenta de Telegram de nexo?")) return;
+  const d = await api({ action: "tgPrefs", op: "unlink" });
+  if(d && d.ok){ applyTgUI(d); toast("Telegram desvinculado"); }
+};
+
 syncRole();
 if(TOK)start();else{$("#app").hidden=true;$("#login").hidden=false}
 })();

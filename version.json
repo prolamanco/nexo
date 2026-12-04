@@ -1,9 +1,19 @@
 {
-  "version": "4.6",
+  "version": "4.7",
   "date": "2026-12-04",
   "maintenance": false,
   "maintenanceMsg": "Estamos realizando mejoras en nexo. Volveremos en unos minutos.",
   "changelog": [
+    {
+      "version": "4.7",
+      "date": "4 dic 2026",
+      "title": "Bot Privado de Telegram, Alertas de Seguridad y Mini App",
+      "items": [
+        "Nueva opción en Ajustes → Notificaciones para vincular tu @usuario de Telegram y elegir si deseas recibir avisos privados del proyecto en @nexoprola_bot.",
+        "Verificación segura por firma criptográfica HMAC (en Mini App) o código temporal de 6 dígitos (desde navegador), bloqueando cualquier acceso ajeno.",
+        "Alertas de seguridad en tiempo real para Admin/Dra. (intentos fallidos, modo mantenimiento, exportaciones y respaldos en Drive) y soporte nativo de Telegram Mini App."
+      ]
+    },
     {
       "version": "4.6",
       "date": "4 dic 2026",

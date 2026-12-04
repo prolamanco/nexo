@@ -58,8 +58,9 @@ $("#bInst").onclick=async()=>{if(!dp)return;dp.prompt();await dp.userChoice;dp=n
 if(/iphone|ipad|ipod/i.test(navigator.userAgent)&&!(matchMedia("(display-mode: standalone)").matches||navigator.standalone)&&!localStorage.getItem("ms_ios"))$("#iosTip").hidden=false;
 $("#iosX").onclick=()=>{$("#iosTip").hidden=true;localStorage.setItem("ms_ios","1")};
 // ---- Versionado, Actualizaciones (PWA) y Modo Mantenimiento ----
-const APP_VERSION = "4.6";
+const APP_VERSION = "4.7";
 const CHANGELOG_FALLBACK = [
+  { version: "4.7", date: "4 dic 2026", title: "Bot Privado de Telegram, Alertas de Seguridad y Mini App", items: ["Nueva opción en Ajustes → Notificaciones para vincular tu @usuario de Telegram y elegir si deseas recibir avisos privados del proyecto en @nexoprola_bot.", "Verificación segura por firma criptográfica HMAC (en Mini App) o código temporal de 6 dígitos (desde navegador), bloqueando cualquier acceso ajeno.", "Alertas de seguridad en tiempo real para Admin/Dra. (intentos fallidos, modo mantenimiento, exportaciones y respaldos en Drive) y soporte nativo de Telegram Mini App."] },
   { version: "4.6", date: "4 dic 2026", title: "Todos los 10 Formularios Oficiales INISA Habilitados", items: ["Habilitadas las 4 visitas completas con los 10 formularios (Cuestionarios 1 y 2, Antropometrías y Bioimpedancia T1/T2/T3/Madre/Bebé, y Agua Corporal T3/Madre/Bebé).", "Generador PDF oficial para todos los formularios con encabezado UCR-INISA, marca de agua, pie de página, formato 24h en horas y normalización decimal automática."] },
   { version: "4.5", date: "4 dic 2026", title: "Chat Abierto en Avances (PC y Tablet) y Botón + Reubicado", items: ["En PC y tablet, al entrar en Avance de trabajo el panel lateral derecho ahora muestra el Chat abierto del tablero actual en lugar de Próximas Visitas y Alertas Recientes.", "El botón + en PC y tablet ahora vive arriba a la derecha junto a la campanita de avisos para no chocar con el chat."] },
   { version: "4.4", date: "3 dic 2026", title: "Botón + con 2 Opciones Independientes para la Dra.", items: ["Al tocar el botón + en la vista de la Dra. Lilliam ahora se despliegan 2 opciones separadas: «Crear alerta / Registrar expediente» y «Llenar formulario (Piloto)», sin mezclar ambos en la misma pantalla."] },
@@ -3358,5 +3359,84 @@ document.addEventListener("click", e => {
   if (!card || window.innerWidth >= 820) return;
   card.classList.toggle("compact");
 });
+
+/* ===== INTEGRACIÓN TELEGRAM MINI APP (WebApp SDK) ===== */
+function initTelegramMiniApp_() {
+  const tg = window.Telegram && window.Telegram.WebApp;
+  if (!tg) return false;
+  const inTg = !!(tg.initData || (tg.platform && tg.platform !== "unknown"));
+  if (!inTg) return false;
+
+  if (!document.body.classList.contains("is-tg-miniapp")) {
+    document.body.classList.add("is-tg-miniapp");
+  }
+  try { tg.ready(); } catch (e) {}
+  try { tg.expand(); } catch (e) {}
+
+  try {
+    if (!localStorage.getItem("ms_theme") && tg.colorScheme) {
+      document.documentElement.dataset.t = tg.colorScheme === "dark" ? "dark" : "light";
+      if (typeof theme === "function") theme();
+    }
+    const bg = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
+    if (bg) {
+      if (typeof tg.setHeaderColor === "function") tg.setHeaderColor(bg);
+      if (typeof tg.setBackgroundColor === "function") tg.setBackgroundColor(bg);
+    }
+  } catch (e) {}
+
+  if (tg.BackButton && !window._tgBackBound) {
+    window._tgBackBound = true;
+    const syncTgBack = () => {
+      try {
+        const hasOverlay =
+          document.body.classList.contains("in-subview") ||
+          !$("#cfg")?.hidden ||
+          !$("#formModal")?.hidden ||
+          !$("#det")?.hidden ||
+          !$("#alertForm")?.hidden ||
+          !$("#draModal")?.hidden ||
+          !$("#asisCarModal")?.hidden;
+        if (hasOverlay) tg.BackButton.show();
+        else tg.BackButton.hide();
+      } catch (e) {}
+    };
+    try {
+      tg.BackButton.onClick(() => {
+        if ($("#formModal") && !$("#formModal").hidden) {
+          const btn = $("#fmClose") || $("#formModal .btn-close, #formModal [data-close]");
+          if (btn) btn.click();
+          else $("#formModal").hidden = true;
+        } else if ($("#cfg") && !$("#cfg").hidden && typeof window.closeSet === "function") {
+          window.closeSet();
+        } else if ($("#det") && !$("#det").hidden) {
+          const btn = $("#detX") || $("#det .x");
+          if (btn) btn.click();
+          else $("#det").hidden = true;
+        } else if ($("#alertForm") && !$("#alertForm").hidden && typeof hideAlertForm === "function") {
+          hideAlertForm();
+        } else if ($("#draModal") && !$("#draModal").hidden) {
+          $("#draModal").hidden = true;
+        } else if ($("#asisCarModal") && !$("#asisCarModal").hidden) {
+          $("#asisCarModal").hidden = true;
+        }
+        setTimeout(syncTgBack, 60);
+      });
+    } catch (e) {}
+    if (window.MutationObserver) {
+      const tgObs = new MutationObserver(syncTgBack);
+      tgObs.observe(document.body, { attributes: true, attributeFilter: ["class"] });
+      ["#cfg", "#formModal", "#det", "#alertForm", "#draModal", "#asisCarModal"].forEach(sel => {
+        const el = $(sel);
+        if (el) tgObs.observe(el, { attributes: true, attributeFilter: ["hidden"] });
+      });
+    }
+    syncTgBack();
+  }
+  return true;
+}
+window.initTelegramMiniApp_ = initTelegramMiniApp_;
+initTelegramMiniApp_();
+window.addEventListener("load", () => { initTelegramMiniApp_(); });
 
 

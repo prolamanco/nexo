@@ -9,7 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="icon" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="styles.css?v=4.6">
+<link rel="stylesheet" href="styles.css?v=4.7">
+<script src="https://telegram.org/js/telegram-web-app.js" async></script>
 </head>
 <body>
 <div id="toast"></div>
@@ -111,6 +112,34 @@
         <label class="opt"><input type="checkbox" id="draNotify"><span>Recibir correos por observaciones y nuevas alertas de corrección</span></label>
         <button class="btn" id="saveDraPrefs" type="button" style="margin-top:10px">Guardar preferencias</button>
       </div>
+    </div>
+    <div id="telegramNotifySettings" class="settings-section">
+      <div class="row" style="gap:8px;margin-bottom:6px">
+        <b>Avisos por Telegram (<span id="tgBotName">@nexoprola_bot</span>)</b>
+        <span class="sp"></span>
+        <span class="tag" id="tgStatusTag">Sin vincular</span>
+      </div>
+      <p class="mu s" style="margin:0 0 8px">Recibe alertas privadas según tu rol sin exponer datos médicos. El bot nunca avisa a desconocidos.</p>
+      <label class="opt"><input type="checkbox" id="tgEnableOpt"><span>Recibir notificaciones en el bot de Telegram</span></label>
+      <div id="tgSecWrap" hidden><label class="opt"><input type="checkbox" id="tgSecOpt"><span>Recibir alertas de seguridad, respaldos y bloqueos (Admin)</span></label></div>
+      <label class="f" style="margin-top:10px">Tu usuario de Telegram</label>
+      <input type="text" id="tgUserIn" autocapitalize="none" placeholder="Ej. @tu_usuario">
+      <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px">
+        <button class="btn" id="tgSaveBtn" type="button" style="flex:1;min-width:170px">Guardar usuario y activar</button>
+        <button class="ghost" id="tgAutoLinkBtn" type="button" hidden>Vincular esta Mini App</button>
+      </div>
+      <div id="tgVerifyBox" class="card" hidden style="margin:12px 0 0;padding:12px 14px;background:var(--soft)">
+        <p class="mu s" style="margin:0 0 8px"><b>Paso final:</b> abre <a id="tgBotLink" href="https://t.me/nexoprola_bot" target="_blank" rel="noopener">@nexoprola_bot</a>, envíale este código temporal y presiona <b>Verificar vínculo</b>:</p>
+        <div class="row" style="gap:8px;flex-wrap:wrap">
+          <code id="tgCodeTxt" style="font-size:16px;font-weight:800;letter-spacing:.14em;padding:6px 12px;border-radius:10px;background:var(--sf);border:1px solid var(--bd)"></code>
+          <button class="btn" id="tgVerifyBtn" type="button" style="width:auto;padding:9px 14px">Verificar vínculo</button>
+        </div>
+      </div>
+      <div class="row" id="tgLinkedActions" hidden style="gap:8px;flex-wrap:wrap;margin-top:10px">
+        <button class="ghost" id="tgTestBtn" type="button">Enviar aviso de prueba</button>
+        <button class="ghost" id="tgUnlinkBtn" type="button" style="color:#e5484d">Desvincular</button>
+      </div>
+      <p class="mu s" id="tgStatusMsg" style="margin-top:8px"></p>
     </div>
     <div class="settings-section"><button class="ghost" id="browserNotify" type="button">Activar notificaciones de este dispositivo</button></div>
   </div>
@@ -430,8 +459,8 @@
 <div id="nxPickerMenu" class="nx-picker-menu" hidden></div>
 <div id="printArea"></div>
 <script src="lib/pdf-lib.min.js"></script>
-<script src="app.js?v=4.6"></script>
-<script src="forms.js?v=4.6"></script>
-<script src="settings.js?v=4.6"></script>
+<script src="app.js?v=4.7"></script>
+<script src="forms.js?v=4.7"></script>
+<script src="settings.js?v=4.7"></script>
 </body>
 </html>
