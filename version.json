@@ -1,9 +1,18 @@
 {
-  "version": "4.5",
+  "version": "4.6",
   "date": "2026-12-04",
   "maintenance": false,
   "maintenanceMsg": "Estamos realizando mejoras en nexo. Volveremos en unos minutos.",
   "changelog": [
+    {
+      "version": "4.6",
+      "date": "4 dic 2026",
+      "title": "Todos los 10 Formularios Oficiales INISA Habilitados",
+      "items": [
+        "Habilitadas las 4 visitas completas con los 10 formularios (Cuestionarios 1 y 2, Antropometrías y Bioimpedancia T1/T2/T3/Madre/Bebé, y Agua Corporal T3/Madre/Bebé).",
+        "Generador PDF oficial para todos los formularios con encabezado UCR-INISA, marca de agua, pie de página, formato 24h en horas y normalización decimal automática."
+      ]
+    },
     {
       "version": "4.5",
       "date": "4 dic 2026",

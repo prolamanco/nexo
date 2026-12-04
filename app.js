@@ -58,8 +58,9 @@ $("#bInst").onclick=async()=>{if(!dp)return;dp.prompt();await dp.userChoice;dp=n
 if(/iphone|ipad|ipod/i.test(navigator.userAgent)&&!(matchMedia("(display-mode: standalone)").matches||navigator.standalone)&&!localStorage.getItem("ms_ios"))$("#iosTip").hidden=false;
 $("#iosX").onclick=()=>{$("#iosTip").hidden=true;localStorage.setItem("ms_ios","1")};
 // ---- Versionado, Actualizaciones (PWA) y Modo Mantenimiento ----
-const APP_VERSION = "4.5";
+const APP_VERSION = "4.6";
 const CHANGELOG_FALLBACK = [
+  { version: "4.6", date: "4 dic 2026", title: "Todos los 10 Formularios Oficiales INISA Habilitados", items: ["Habilitadas las 4 visitas completas con los 10 formularios (Cuestionarios 1 y 2, Antropometrías y Bioimpedancia T1/T2/T3/Madre/Bebé, y Agua Corporal T3/Madre/Bebé).", "Generador PDF oficial para todos los formularios con encabezado UCR-INISA, marca de agua, pie de página, formato 24h en horas y normalización decimal automática."] },
   { version: "4.5", date: "4 dic 2026", title: "Chat Abierto en Avances (PC y Tablet) y Botón + Reubicado", items: ["En PC y tablet, al entrar en Avance de trabajo el panel lateral derecho ahora muestra el Chat abierto del tablero actual en lugar de Próximas Visitas y Alertas Recientes.", "El botón + en PC y tablet ahora vive arriba a la derecha junto a la campanita de avisos para no chocar con el chat."] },
   { version: "4.4", date: "3 dic 2026", title: "Botón + con 2 Opciones Independientes para la Dra.", items: ["Al tocar el botón + en la vista de la Dra. Lilliam ahora se despliegan 2 opciones separadas: «Crear alerta / Registrar expediente» y «Llenar formulario (Piloto)», sin mezclar ambos en la misma pantalla."] },
   { version: "4.3", date: "3 dic 2026", title: "Cuestionario No. 1: PDF Corregido (Opción 2) + Respaldo Machote", items: ["Nuevo generador PDF oficial UCR-INISA con marca de agua, encabezado, pie de página, correcciones de redacción, C8 opción múltiple sin cortes de página y selector rápido en Formularios."] },

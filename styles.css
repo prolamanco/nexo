@@ -134,6 +134,16 @@ nav button.fab.on{background:none}nav button.fab.on::after{display:none}
 .yrow{display:flex;align-items:center;gap:10px;justify-content:space-between;margin-top:8px}.yrow>span{flex:1;font-size:13px}.yrow .seg{width:124px}
 .seg.yn label:nth-child(n) input:checked+span{background:var(--pr);border-color:var(--pr);color:#fff}
 #printArea{display:none}
+.pair-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+.pair-col{display:grid;gap:4px}
+.pair-col small{font-size:11.5px;font-weight:700;color:var(--mu)}
+.fpick-list{display:grid;gap:8px;margin-top:10px}
+.fpick-btn{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;border-radius:16px;border:1px solid var(--bd);background:color-mix(in srgb,var(--sf) 75%,transparent);color:var(--tx);text-align:left;cursor:pointer;transition:transform .18s var(--spring),border-color .2s,background .2s}
+.fpick-btn:hover{border-color:var(--pr);background:color-mix(in srgb,var(--pr) 6%,var(--sf))}
+.fpick-btn:active{transform:scale(.98)}
+.fpick-btn b{display:block;font-size:14px;font-weight:800}
+.fpick-btn small{display:block;font-size:12px;color:var(--mu);margin-top:2px}
+#vForm textarea{width:100%;min-height:76px;resize:vertical}
 @media print{body>*{display:none!important}body>#printArea{display:block!important;font:11px/1.35 Arial,sans-serif;color:#000}body::before{display:none}
 #printArea h2{text-align:center;font-size:15px;margin:0 0 6px}#printArea h3{font-size:12px;margin:14px 0 4px}#printArea .sm{font-size:9px;color:#444}
 #printArea table{width:100%;border-collapse:collapse}#printArea td{border:1px solid #999;padding:3px 5px;vertical-align:top}#printArea .c1{width:34px;font-weight:700}#printArea .c2{width:38%}}
