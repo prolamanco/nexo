@@ -910,6 +910,6 @@ window.openDraForms=()=>{
   ["#vDra","#vAlertas","#vHist","#vAvance","#vCalDra"].forEach(s=>{const el=$(s);if(el)el.hidden=true;});
   document.querySelectorAll("[data-dratab]").forEach(b=>b.classList.remove("on"));
   if($("#fabDra"))$("#fabDra").classList.add("on");
-  vf.hidden=false;menu();scrollTo({top:0,behavior:"smooth"});
+  vf.hidden=false;menu();if(typeof updateDesktopChrome==="function")updateDesktopChrome();scrollTo({top:0,behavior:"smooth"});
 };
 })();

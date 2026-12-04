@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="icon" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="styles.css?v=4.4">
+<link rel="stylesheet" href="styles.css?v=4.5">
 </head>
 <body>
 <div id="toast"></div>
@@ -79,6 +79,7 @@
   <header>
     <div><h1><svg class="wm" viewBox="0 0 424 100" role="img" aria-label="nexo" fill="none" stroke="currentColor" stroke-width="22"><defs><clipPath id="wmcH"><rect x="-20" y="0" width="140" height="100"/></clipPath></defs><path d="M11 0V100M11 47a36 36 0 0 1 72 0V100"/><path transform="translate(104 0)" d="M11 50H89A39 39 0 1 0 80 75"/><g transform="translate(214 0)" clip-path="url(#wmcH)"><path d="M-3 -20L103 120M103 -20L-3 120"/></g><circle cx="374" cy="50" r="39"/></svg></h1><small><span class="dot" id="dot"></span><span id="who"></span></small></div>
     <span class="sp"></span>
+    <button type="button" class="hdr-plus-btn" id="hdrActionPlus" title="Crear alerta" aria-label="Crear alerta" aria-expanded="false"><span data-ic="plus"></span></button>
     <button class="ib" id="bBell" title="Avisos"></button>
     <button class="ib" id="bTheme" title="Tema"></button>
     <button class="ib" id="bMenu" title="Menú" data-ic="more"></button>
@@ -293,10 +294,13 @@
   <section id="vCalDra" hidden></section>
     </div><!-- /.desk-main-stage -->
 
-    <!-- PANEL LATERAL DERECHO (ESTILO "UPCOMING PAYMENTS" EN PC) -->
+    <!-- PANEL LATERAL DERECHO (ESTILO "UPCOMING PAYMENTS" EN PC / CHAT EN AVANCE) -->
     <aside class="desk-sidebar-right" id="deskSidebarRight">
+      <!-- Chat abierto exclusivo de la pestaña Avance en PC y Tablet -->
+      <div id="deskAvChatWrap" class="desk-av-chat" hidden></div>
+
       <!-- Tarjeta de Próximas Visitas -->
-      <div class="card desk-panel-card">
+      <div class="card desk-panel-card" id="deskCardVisits">
         <div class="desk-panel-hdr">
           <div>
             <h3 class="desk-panel-title">Próximas Visitas</h3>
@@ -310,7 +314,7 @@
       </div>
 
       <!-- Tarjeta de Alertas y Observaciones Recientes -->
-      <div class="card desk-panel-card" style="margin-top:16px">
+      <div class="card desk-panel-card" id="deskCardAlerts" style="margin-top:16px">
         <div class="desk-panel-hdr">
           <div>
             <h3 class="desk-panel-title">Alertas Recientes</h3>
@@ -324,7 +328,7 @@
       </div>
 
       <!-- Botones de Acción de Exportación (CSV y PDF) -->
-      <div class="desk-export-actions">
+      <div class="desk-export-actions" id="deskExportActions">
         <button type="button" class="btn desk-btn-export" id="btnDeskCSV" title="Descargar datos en hoja de cálculo">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:17px;height:17px"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
           <span>Exportar CSV</span>
@@ -426,8 +430,8 @@
 <div id="nxPickerMenu" class="nx-picker-menu" hidden></div>
 <div id="printArea"></div>
 <script src="lib/pdf-lib.min.js"></script>
-<script src="app.js?v=4.4"></script>
-<script src="forms.js?v=4.4"></script>
-<script src="settings.js?v=4.4"></script>
+<script src="app.js?v=4.5"></script>
+<script src="forms.js?v=4.5"></script>
+<script src="settings.js?v=4.5"></script>
 </body>
 </html>

@@ -1,9 +1,18 @@
 {
-  "version": "4.4",
-  "date": "2026-12-03",
+  "version": "4.5",
+  "date": "2026-12-04",
   "maintenance": false,
   "maintenanceMsg": "Estamos realizando mejoras en nexo. Volveremos en unos minutos.",
   "changelog": [
+    {
+      "version": "4.5",
+      "date": "4 dic 2026",
+      "title": "Chat Abierto en Avances (PC y Tablet) y Botón + Reubicado",
+      "items": [
+        "En PC y tablet, al entrar en Avance de trabajo el panel lateral derecho ahora muestra el Chat abierto del tablero actual en lugar de Próximas Visitas y Alertas Recientes.",
+        "El botón + en PC y tablet ahora vive arriba a la derecha junto a la campanita de avisos para no chocar con el chat."
+      ]
+    },
     {
       "version": "4.4",
       "date": "3 dic 2026",

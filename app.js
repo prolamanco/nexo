@@ -58,8 +58,9 @@ $("#bInst").onclick=async()=>{if(!dp)return;dp.prompt();await dp.userChoice;dp=n
 if(/iphone|ipad|ipod/i.test(navigator.userAgent)&&!(matchMedia("(display-mode: standalone)").matches||navigator.standalone)&&!localStorage.getItem("ms_ios"))$("#iosTip").hidden=false;
 $("#iosX").onclick=()=>{$("#iosTip").hidden=true;localStorage.setItem("ms_ios","1")};
 // ---- Versionado, Actualizaciones (PWA) y Modo Mantenimiento ----
-const APP_VERSION = "4.4";
+const APP_VERSION = "4.5";
 const CHANGELOG_FALLBACK = [
+  { version: "4.5", date: "4 dic 2026", title: "Chat Abierto en Avances (PC y Tablet) y Botón + Reubicado", items: ["En PC y tablet, al entrar en Avance de trabajo el panel lateral derecho ahora muestra el Chat abierto del tablero actual en lugar de Próximas Visitas y Alertas Recientes.", "El botón + en PC y tablet ahora vive arriba a la derecha junto a la campanita de avisos para no chocar con el chat."] },
   { version: "4.4", date: "3 dic 2026", title: "Botón + con 2 Opciones Independientes para la Dra.", items: ["Al tocar el botón + en la vista de la Dra. Lilliam ahora se despliegan 2 opciones separadas: «Crear alerta / Registrar expediente» y «Llenar formulario (Piloto)», sin mezclar ambos en la misma pantalla."] },
   { version: "4.3", date: "3 dic 2026", title: "Cuestionario No. 1: PDF Corregido (Opción 2) + Respaldo Machote", items: ["Nuevo generador PDF oficial UCR-INISA con marca de agua, encabezado, pie de página, correcciones de redacción, C8 opción múltiple sin cortes de página y selector rápido en Formularios."] },
   { version: "4.2", date: "3 dic 2026", title: "Cuestionario No. 1: C8 Opción Múltiple", items: ["La pregunta C8 (razón para consumir alimentos preparados fuera del hogar) ahora permite marcar más de una opción tanto en pantalla como sobre el machote PDF oficial."] },
@@ -352,23 +353,37 @@ function view(){
 let histMode="alertas";
 function histUI(){document.querySelectorAll("[data-hm]").forEach(b=>b.classList.toggle("on",b.dataset.hm===histMode));$("#histAlerts").hidden=histMode!=="alertas";$("#recent").hidden=histMode!=="reportes";if(typeof closeFilterPanel==="function")closeFilterPanel();if(role==="dra"&&draTab==="historial"){if(histMode==="reportes")renderRecent();else renderAlerts()}}
 document.querySelectorAll("[data-hm]").forEach(b=>b.onclick=()=>{histMode=b.dataset.hm;sigAlert="";sigRecent="";if(FILTER_STATE&&FILTER_STATE.draHist)FILTER_STATE.draHist.author="";histUI()});
-function openDraDial(){
+function openDraDial(anchorEl){
   if(role!=="dra")return;
   if(typeof closeFilterPanel==="function")closeFilterPanel();
-  const d=$("#nxDraDial"),bd=$("#nxDraDialBackdrop"),fab=$("#fabDra");
+  const d=$("#nxDraDial"),bd=$("#nxDraDialBackdrop"),fab=$("#fabDra"),hdr=$("#hdrActionPlus");
+  const useHdr = (window.innerWidth>=820) && (anchorEl===hdr || (hdr && !hdr.hidden && getComputedStyle(hdr).display!=="none"));
+  if(d){
+    d.classList.toggle("is-top", !!useHdr);
+    if(useHdr && hdr){
+      const r=hdr.getBoundingClientRect();
+      d.style.top=Math.round(r.bottom+10)+"px";
+      d.style.right=Math.max(16,Math.round(window.innerWidth-r.right))+"px";
+      d.style.bottom="auto";
+    } else {
+      d.style.top=""; d.style.right=""; d.style.bottom="";
+    }
+    d.hidden=false;
+  }
   if(bd)bd.hidden=false;
-  if(d)d.hidden=false;
-  if(fab){fab.classList.add("is-open");fab.setAttribute("aria-expanded","true");}
+  if(useHdr && hdr){hdr.classList.add("is-open");hdr.setAttribute("aria-expanded","true");}
+  else if(fab){fab.classList.add("is-open");fab.setAttribute("aria-expanded","true");}
 }
 function closeDraDial(){
-  const d=$("#nxDraDial"),bd=$("#nxDraDialBackdrop"),fab=$("#fabDra");
-  if(d)d.hidden=true;
+  const d=$("#nxDraDial"),bd=$("#nxDraDialBackdrop"),fab=$("#fabDra"),hdr=$("#hdrActionPlus");
+  if(d){d.hidden=true;d.classList.remove("is-top");d.style.top="";d.style.right="";d.style.bottom="";}
   if(bd)bd.hidden=true;
   if(fab){fab.classList.remove("is-open");fab.setAttribute("aria-expanded","false");}
+  if(hdr){hdr.classList.remove("is-open");hdr.setAttribute("aria-expanded","false");}
 }
-function toggleDraDial(){
+function toggleDraDial(anchorEl){
   const d=$("#nxDraDial");
-  if(!d||d.hidden)openDraDial();else closeDraDial();
+  if(!d||d.hidden)openDraDial(anchorEl);else closeDraDial();
 }
 window.closeDraDial=closeDraDial;
 function applyDraTab(){if(role!=="dra")return;closeDraDial();if(typeof closeFilterPanel==="function")closeFilterPanel();setTimeout(renderAvDra,0);setTimeout(renderCalDra,0);
@@ -379,7 +394,12 @@ $("#vDra").hidden=draTab!=="reportes";$("#vAlertas").hidden=draTab!=="alertas";$
 if(draTab==="alertas"){$("#alH").textContent="Alertas de corrección";$("#alP").textContent="Solicitudes de los asistentes por atender.";$("#alT").textContent="Pendientes de corregir"}
 updateViewModeUI();histUI();if(typeof updateDesktopChrome==="function")updateDesktopChrome();window.scrollTo({top:0,behavior:"smooth"})}
 document.querySelectorAll("[data-dratab]").forEach(b=>b.onclick=()=>{draTab=b.dataset.dratab;sigAlert="";sigRecent="";applyDraTab();renderAlerts();loadAlerts()});
-if($("#fabDra"))$("#fabDra").onclick=e=>{e.stopPropagation();toggleDraDial()};
+if($("#fabDra"))$("#fabDra").onclick=e=>{e.stopPropagation();toggleDraDial(e.currentTarget)};
+if($("#hdrActionPlus"))$("#hdrActionPlus").onclick=e=>{
+  e.stopPropagation();
+  if(role==="dra"){toggleDraDial(e.currentTarget);}
+  else{if(window.closeSet)closeSet();const f=$("#alertForm");if(f){f.classList.remove("out");f.hidden=false;f.scrollTop=0;}}
+};
 if($("#nxDraDialBackdrop"))$("#nxDraDialBackdrop").onclick=closeDraDial;
 if($("#btnDraOptReport"))$("#btnDraOptReport").onclick=()=>{closeDraDial();if(window.closeSet)window.closeSet();draTab="reportes";applyDraTab()};
 if($("#btnDraOptForm"))$("#btnDraOptForm").onclick=()=>{closeDraDial();if(typeof window.openDraForms==="function")window.openDraForms()};
@@ -692,6 +712,7 @@ function chH(k) {
 async function chSend(box, k) {
   const i = box.querySelector("textarea"), t = i.value.trim();
   if (!t) return;
+  const inDesk = !!(box && box.closest("#deskAvChatWrap"));
   const c = { h: k, ts: Date.now(), t, r: myR(), f: "ahora", a: "Tú" };
   COM = mergeComents([c], COM);
   CHD[k] = "";
@@ -699,6 +720,11 @@ async function chSend(box, k) {
   box.querySelector(".send").disabled = true;
   const wrap = box.closest(".chat");
   if (wrap) wrap.outerHTML = chH(k);
+  if (inDesk) {
+    lastDeskChatSig = k + "|" + JSON.stringify(COM.filter(x => x.h === k));
+    const ta = document.querySelector("#deskAvChatWrap textarea");
+    if (ta) ta.focus();
+  }
   const nuevo = document.querySelector(`.msgs[data-k="${k}"]`);
   if (nuevo) nuevo.scrollTop = nuevo.scrollHeight;
   if (!await post({ action: "setAvance", clave: "CM", hilo: k, texto: t })) {
@@ -966,8 +992,9 @@ function agH(k,ed){
   </div>`;
 }
 function avPage(ed,it){const k=avMode==="bd"?"bd":avMode==="rc"?rcSub:"gn",top=ed?"":`<div class="tabs2">${[["bd","Base de datos"],["rc","RedCap"],["gn","General"]].map(([x,t])=>`<button type="button" data-avd="${x}" class="${avMode===x?"on":""}">${t}</button>`).join("")}</div>`,
-sub=avMode==="rc"?`<div class="tabs2" style="margin-bottom:10px">${[["rm","Madres"],["rb","Bebés"]].map(([x,t])=>`<button type="button" data-rs="${x}" class="${rcSub===x?"on":""}">${t}</button>`).join("")}</div>`:"";
-return `<div class="avw">${top}${sub}${avMode==="gn"?genH():agH(k,ed)}${chPreviewCard(k)}${ed&&avMode!=="gn"?`<details class="card" style="margin-top:12px"><summary><b>Registros por procesar</b> · ${HN[avMode==="bd"?"bd":"rm"].split(" ")[0]==="Base"?"Base de datos":"RedCap"}</summary>${avH(it)}</details>`:""}</div>`}
+sub=avMode==="rc"?`<div class="tabs2" style="margin-bottom:10px">${[["rm","Madres"],["rb","Bebés"]].map(([x,t])=>`<button type="button" data-rs="${x}" class="${rcSub===x?"on":""}">${t}</button>`).join("")}</div>`:"",
+expRow=ed?`<div class="av-desk-export-row"><button type="button" class="btn desk-btn-export" data-av-csv="1">⬇ Exportar CSV</button><button type="button" class="btn desk-btn-export pdf" data-av-pdf="1">📄 Exportar en PDF</button></div>`:"";
+return `<div class="avw">${top}${sub}${avMode==="gn"?genH():agH(k,ed)}${expRow}${chPreviewCard(k)}${ed&&avMode!=="gn"?`<details class="card" style="margin-top:12px"><summary><b>Registros por procesar</b> · ${HN[avMode==="bd"?"bd":"rm"].split(" ")[0]==="Base"?"Base de datos":"RedCap"}</summary>${avH(it)}</details>`:""}</div>`}
 function renderAvDra(f){
   if(role!=="dra"||draTab!=="avance")return;
   if(!Object.keys(AVD).length&&!loaded){$("#avDra").innerHTML=skAvances();return;}
@@ -1011,13 +1038,15 @@ document.addEventListener("click",async e=>{
     if(bg)bg.style.display=(!curBg||curBg==="transparent")?"none":"block";
     return;
   }
-  const t=e.target.closest("[data-avd],[data-rs],[data-ab],[data-ac],[data-an],[data-cs],[data-add],[data-restore],[data-ret-info]");
+  const t=e.target.closest("[data-avd],[data-rs],[data-ab],[data-ac],[data-an],[data-cs],[data-add],[data-restore],[data-ret-info],[data-av-csv],[data-av-pdf]");
   if(!t)return;
   const ed=role==="asis",d=t.dataset;
   
+  if(d.avCsv){exportDBtoCSV();return;}
+  if(d.avPdf){exportToPDF();return;}
   if(d.cs){chSend(t.closest(".chat"),d.cs);return;}
-  if(d.avd){avMode=d.avd;renderAvDra(1);return;}
-  if(d.rs){rcSub=d.rs;sig="force";render();renderAvDra(1);return;}
+  if(d.avd){avMode=d.avd;renderAvDra(1);renderAvChatPanel(true);return;}
+  if(d.rs){rcSub=d.rs;sig="force";render();renderAvDra(1);renderAvChatPanel(true);return;}
   
   const m=AVS[avMode==="bd"?"bd":rcSub];
   if(d.ab!==undefined){
@@ -2532,13 +2561,45 @@ function exportToPDF(){
   window.print();
 }
 
+let lastDeskChatSig = "";
+function renderAvChatPanel(force){
+  const wrap = document.getElementById("deskAvChatWrap");
+  if(!wrap || wrap.hidden || window.innerWidth < 820) return;
+  const k = avMode === "bd" ? "bd" : avMode === "rc" ? rcSub : "gn";
+  const sameChannel = wrap.dataset.chatKey === k;
+  if(!force && sameChannel && document.activeElement && wrap.contains(document.activeElement)) return;
+  const s = k + "|" + JSON.stringify(COM.filter(c => c.h === k));
+  if(!force && sameChannel && s === lastDeskChatSig && wrap.querySelector(".chat")) return;
+  lastDeskChatSig = s;
+  wrap.dataset.chatKey = k;
+  wrap.innerHTML = chH(k);
+}
+window.renderAvChatPanel = renderAvChatPanel;
+
 function updateDesktopChrome(){
   const kpiRow = document.getElementById("deskKpiRow");
-  const expBox = document.querySelector(".desk-export-actions");
+  const expBox = document.getElementById("deskExportActions") || document.querySelector(".desk-export-actions");
   const vSetEl = document.getElementById("vSet");
+  const vFormEl = document.getElementById("vForm");
+  const vVisits = document.getElementById("deskCardVisits");
+  const vAlerts = document.getElementById("deskCardAlerts");
+  const avChat = document.getElementById("deskAvChatWrap");
+  const hdrPlus = document.getElementById("hdrActionPlus");
   const inSet = !!(vSetEl && !vSetEl.hidden);
+  const inForms = !!(vFormEl && !vFormEl.hidden);
+  const inAvanceChat = !inSet && !inForms && ((role === "asis" && tab === "avance") || (role === "dra" && draTab === "avance"));
+  document.body.classList.toggle("desk-avance-chat", inAvanceChat);
+  if(hdrPlus){
+    hdrPlus.hidden = inSet;
+    hdrPlus.title = role === "dra" ? "Crear alerta o llenar formulario" : "Crear alerta";
+    hdrPlus.setAttribute("aria-label", hdrPlus.title);
+  }
   if(kpiRow) kpiRow.hidden = (role !== "asis" || inSet || tab === "visitas");
-  if(expBox) expBox.hidden = !(role === "asis" && !inSet && (tab === "alertas" || tab === "avance" || tab === "historial"));
+  if(vVisits) vVisits.hidden = inAvanceChat;
+  if(vAlerts) vAlerts.hidden = inAvanceChat;
+  if(expBox) expBox.hidden = inAvanceChat || !(role === "asis" && !inSet && (tab === "alertas" || tab === "historial"));
+  if(avChat) avChat.hidden = !inAvanceChat;
+  if(inAvanceChat && window.innerWidth >= 820) renderAvChatPanel();
 }
 window.updateDesktopChrome = updateDesktopChrome;
 
@@ -3161,9 +3222,11 @@ const bHeaderCsv = document.getElementById("btnDeskHeaderCSV");
 if(bHeaderCsv) bHeaderCsv.onclick = exportDBtoCSV;
 
 window.addEventListener("resize", () => {
+  closeDraDial();
   closeNxSelectMenu();
   closeNxPickerMenu();
   if(activeFilterScope) positionFilterPanel();
+  if(typeof updateDesktopChrome === "function") updateDesktopChrome();
   if(window.innerWidth >= 1024 && typeof renderDesktopDashboard === "function") {
     renderDesktopDashboard();
   }
