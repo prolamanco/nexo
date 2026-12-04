@@ -58,8 +58,9 @@ $("#bInst").onclick=async()=>{if(!dp)return;dp.prompt();await dp.userChoice;dp=n
 if(/iphone|ipad|ipod/i.test(navigator.userAgent)&&!(matchMedia("(display-mode: standalone)").matches||navigator.standalone)&&!localStorage.getItem("ms_ios"))$("#iosTip").hidden=false;
 $("#iosX").onclick=()=>{$("#iosTip").hidden=true;localStorage.setItem("ms_ios","1")};
 // ---- Versionado, Actualizaciones (PWA) y Modo Mantenimiento ----
-const APP_VERSION = "4.7";
+const APP_VERSION = "4.8";
 const CHANGELOG_FALLBACK = [
+  { version: "4.8", date: "4 dic 2026", title: "Formularios Oficiales (Fin de Piloto) + Base de Datos Experimental", items: ["Formularios UCR-INISA deja la fase piloto y queda oficialmente activo para las 4 visitas completas (10 formularios y exportación PDF/Drive).", "Nueva sección «Base de datos (Experimental)» en Menú (⋯) y Ajustes: carga directamente el archivo Excel de OneDrive de forma 100% local y privada en el navegador.", "Vista unificada por expediente (CRM / CRB vinculado): muestra primero el resumen de visitas (Control UCR con colores) e IMC/Estado Nutricional, seguido de todos los cuestionarios y mediciones de esa misma persona, además del explorador de hojas."] },
   { version: "4.7", date: "4 dic 2026", title: "Bot Privado de Telegram, Alertas de Seguridad y Mini App", items: ["Nueva opción en Ajustes → Notificaciones para vincular tu @usuario de Telegram y elegir si deseas recibir avisos privados del proyecto en @nexoprola_bot.", "Verificación segura por firma criptográfica HMAC (en Mini App) o código temporal de 6 dígitos (desde navegador), bloqueando cualquier acceso ajeno.", "Alertas de seguridad en tiempo real para Admin/Dra. (intentos fallidos, modo mantenimiento, exportaciones y respaldos en Drive) y soporte nativo de Telegram Mini App."] },
   { version: "4.6", date: "4 dic 2026", title: "Todos los 10 Formularios Oficiales INISA Habilitados", items: ["Habilitadas las 4 visitas completas con los 10 formularios (Cuestionarios 1 y 2, Antropometrías y Bioimpedancia T1/T2/T3/Madre/Bebé, y Agua Corporal T3/Madre/Bebé).", "Generador PDF oficial para todos los formularios con encabezado UCR-INISA, marca de agua, pie de página, formato 24h en horas y normalización decimal automática."] },
   { version: "4.5", date: "4 dic 2026", title: "Chat Abierto en Avances (PC y Tablet) y Botón + Reubicado", items: ["En PC y tablet, al entrar en Avance de trabajo el panel lateral derecho ahora muestra el Chat abierto del tablero actual en lugar de Próximas Visitas y Alertas Recientes.", "El botón + en PC y tablet ahora vive arriba a la derecha junto a la campanita de avisos para no chocar con el chat."] },
@@ -326,8 +327,10 @@ async function start(){
 function view(){
   syncRole();
   {const vf=document.getElementById("vForm");if(vf)vf.hidden=true}
+  {const vdb=document.getElementById("vDb");if(vdb)vdb.hidden=true}
   {const vs=document.getElementById("vSet");if(vs)vs.hidden=true}
   if($("#bCfg"))$("#bCfg").hidden=true;
+  if($("#bOpenDb"))$("#bOpenDb").hidden=false;
   if($("#bSheet")){$("#bSheet").hidden=role!=="asis";$("#bSheet").href=SHEET}
   if($("#vDra"))$("#vDra").hidden=role!=="dra";
   if($("#vAsis"))$("#vAsis").hidden=role!=="asis";
@@ -420,7 +423,7 @@ function logout(exp, customMsg, wipeDrafts){
   try{if(!exp)api({action:"logout"})}catch(e){}
   ["ms_tok","ms_me","ms_role","ms_maint_bypass_ok"].forEach(k=>localStorage.removeItem(k));
   ["ms_maint_pin","ms_maint_bypass"].forEach(k=>sessionStorage.removeItem(k));
-  if(!exp || wipeDrafts){ localStorage.removeItem("ms_forms"); }
+  if(!exp || wipeDrafts){ localStorage.removeItem("ms_forms"); if(typeof window.clearLocalDbCache==="function") window.clearLocalDbCache(); }
   DB=[];ALERTS=[];TOK="";ME=null;
   if(exp)toast(customMsg||"Tu sesión terminó. Inicia sesión de nuevo","err");
   setTimeout(()=>location.reload(),exp?900:300);
@@ -2583,23 +2586,25 @@ function updateDesktopChrome(){
   const expBox = document.getElementById("deskExportActions") || document.querySelector(".desk-export-actions");
   const vSetEl = document.getElementById("vSet");
   const vFormEl = document.getElementById("vForm");
+  const vDbEl = document.getElementById("vDb");
   const vVisits = document.getElementById("deskCardVisits");
   const vAlerts = document.getElementById("deskCardAlerts");
   const avChat = document.getElementById("deskAvChatWrap");
   const hdrPlus = document.getElementById("hdrActionPlus");
   const inSet = !!(vSetEl && !vSetEl.hidden);
   const inForms = !!(vFormEl && !vFormEl.hidden);
-  const inAvanceChat = !inSet && !inForms && ((role === "asis" && tab === "avance") || (role === "dra" && draTab === "avance"));
+  const inDb = !!(vDbEl && !vDbEl.hidden);
+  const inAvanceChat = !inSet && !inForms && !inDb && ((role === "asis" && tab === "avance") || (role === "dra" && draTab === "avance"));
   document.body.classList.toggle("desk-avance-chat", inAvanceChat);
   if(hdrPlus){
-    hdrPlus.hidden = inSet;
+    hdrPlus.hidden = inSet || inDb;
     hdrPlus.title = role === "dra" ? "Crear alerta o llenar formulario" : "Crear alerta";
     hdrPlus.setAttribute("aria-label", hdrPlus.title);
   }
-  if(kpiRow) kpiRow.hidden = (role !== "asis" || inSet || tab === "visitas");
+  if(kpiRow) kpiRow.hidden = (role !== "asis" || inSet || inDb || tab === "visitas");
   if(vVisits) vVisits.hidden = inAvanceChat;
   if(vAlerts) vAlerts.hidden = inAvanceChat;
-  if(expBox) expBox.hidden = inAvanceChat || !(role === "asis" && !inSet && (tab === "alertas" || tab === "historial"));
+  if(expBox) expBox.hidden = inAvanceChat || !(role === "asis" && !inSet && !inDb && (tab === "alertas" || tab === "historial"));
   if(avChat) avChat.hidden = !inAvanceChat;
   if(inAvanceChat && window.innerWidth >= 820) renderAvChatPanel();
 }
@@ -2978,7 +2983,7 @@ $("#q").oninput = () => {
 if($("#qDraAl"))$("#qDraAl").oninput=()=>{clearTimeout(qTimer);qTimer=setTimeout(()=>triggerScopeRefresh("draAl"),45)};
 if($("#qDraHist"))$("#qDraHist").oninput=()=>{clearTimeout(qTimer);qTimer=setTimeout(()=>triggerScopeRefresh("draHist"),45)};
 $("#stats").onclick=e=>{const t=e.target.closest("button")?.dataset.tab;if(t){tab=t;sig="";render()}};
-$("#nav").onclick=e=>{const t=e.target.closest("button")?.dataset.tab;if(t==="ajustes")return;if(t&&t!=="nueva"&&window.closeSet)closeSet();if(t==="nueva"){const f=$("#alertForm");f.classList.remove("out");f.hidden=false;f.scrollTop=0;return}if(t){tab=t;sig="";hideAlertForm();render();loadAlerts()}};
+$("#nav").onclick=e=>{const t=e.target.closest("button")?.dataset.tab;if(t==="ajustes")return;if(t&&t!=="nueva"){if(window.closeSet)closeSet();if(window.closeDb)closeDb();}if(t==="nueva"){const f=$("#alertForm");f.classList.remove("out");f.hidden=false;f.scrollTop=0;return}if(t){tab=t;sig="";hideAlertForm();render();loadAlerts()}};
 
 const up=async(r,o,m)=>{sig="";render();if(isCarouselOpen)updateCarouselCard();const ok=await post({action:"updateStatus",id:r.id,...o});toast(ok?m:"Error de conexión",ok?"":"err")};
 
@@ -3320,6 +3325,7 @@ if(cTrack){
 
 document.querySelectorAll("[data-ic]").forEach(e=>e.insertAdjacentHTML("afterbegin",ic(e.dataset.ic)));
 $("#bMenu").onclick=e=>{e.stopPropagation();$("#menu").hidden=!$("#menu").hidden};
+if($("#bOpenDb"))$("#bOpenDb").onclick=()=>{ $("#menu").hidden=true; if(typeof window.openDb==="function")window.openDb(); };
 addEventListener("click",()=>{$("#menu").hidden=true});
 
 
@@ -3392,6 +3398,7 @@ function initTelegramMiniApp_() {
         const hasOverlay =
           document.body.classList.contains("in-subview") ||
           !$("#cfg")?.hidden ||
+          !$("#vDb")?.hidden ||
           !$("#formModal")?.hidden ||
           !$("#det")?.hidden ||
           !$("#alertForm")?.hidden ||
@@ -3407,6 +3414,8 @@ function initTelegramMiniApp_() {
           const btn = $("#fmClose") || $("#formModal .btn-close, #formModal [data-close]");
           if (btn) btn.click();
           else $("#formModal").hidden = true;
+        } else if ($("#vDb") && !$("#vDb").hidden && typeof window.closeDb === "function") {
+          window.closeDb();
         } else if ($("#cfg") && !$("#cfg").hidden && typeof window.closeSet === "function") {
           window.closeSet();
         } else if ($("#det") && !$("#det").hidden) {
@@ -3426,7 +3435,7 @@ function initTelegramMiniApp_() {
     if (window.MutationObserver) {
       const tgObs = new MutationObserver(syncTgBack);
       tgObs.observe(document.body, { attributes: true, attributeFilter: ["class"] });
-      ["#cfg", "#formModal", "#det", "#alertForm", "#draModal", "#asisCarModal"].forEach(sel => {
+      ["#cfg", "#vDb", "#formModal", "#det", "#alertForm", "#draModal", "#asisCarModal"].forEach(sel => {
         const el = $(sel);
         if (el) tgObs.observe(el, { attributes: true, attributeFilter: ["hidden"] });
       });

@@ -12,7 +12,7 @@ vs.innerHTML=`<div id="setHub">
   </div>
   <div class="set-col">
     <div class="slab">Preferencias</div>
-    <div class="card sgrp">${row("notif","bell","Notificaciones","Correo, calendario y avisos del dispositivo")}${row("theme","palette","Apariencia","Modo día o noche y temas de color")}</div>
+    <div class="card sgrp">${row("notif","bell","Notificaciones","Correo, calendario, Telegram y avisos")}${row("theme","palette","Apariencia","Modo día o noche y temas de color")}<button type="button" class="srow" id="rowDbExp"><span class="sico">${ic("sheet")}</span><span class="stx"><b>Base de datos <span class="tag co" style="font-size:10px;padding:1px 6px">Experimental</span></b><small>Ver expedientes, visitas e IMC desde Excel (.xlsx)</small></span><span class="chev">${ic("chev")}</span></button></div>
   </div>
   <div class="set-col">
     <div class="slab">Soporte y mejora</div>
@@ -250,7 +250,8 @@ $("#bSheet").hidden=role!=="asis";if($("#rowTeam"))$("#rowTeam").hidden=role!=="
 window.closeSet=()=>{if(vs.hidden)return;vs.hidden=true;marks(false);if(role==="asis")$("#vAsis").hidden=false;if(typeof updateDesktopChrome==="function")updateDesktopChrome()};
 vs.addEventListener("click",e=>{const g=e.target.closest("[data-go]");if(g)return show(g.dataset.go);if(e.target.closest(".sback"))show(null)});
 document.querySelectorAll("nav [data-act=settings]").forEach(b=>b.addEventListener("click",()=>openSet()));
-$("#navDra").addEventListener("click",e=>{if(e.target.closest("[data-dratab]"))closeSet()},true);
+$("#navDra").addEventListener("click",e=>{if(e.target.closest("[data-dratab]")){if(window.closeDb)closeDb();closeSet()}},true);
+if($("#rowDbExp"))$("#rowDbExp").onclick=()=>{closeSet();if(typeof window.openDb==="function")window.openDb();};
 $("#bBell").onclick=()=>openSet("notif");
 {const r=render;render=function(){if(!vs.hidden)return;return r.apply(this,arguments)};const a=applyDraTab;applyDraTab=function(){if(!vs.hidden)return;return a.apply(this,arguments)}}
 

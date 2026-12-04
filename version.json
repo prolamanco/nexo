@@ -1,9 +1,19 @@
 {
-  "version": "4.7",
+  "version": "4.8",
   "date": "2026-12-04",
   "maintenance": false,
   "maintenanceMsg": "Estamos realizando mejoras en nexo. Volveremos en unos minutos.",
   "changelog": [
+    {
+      "version": "4.8",
+      "date": "4 dic 2026",
+      "title": "Formularios Oficiales (Fin de Piloto) + Base de Datos Experimental",
+      "items": [
+        "Formularios UCR-INISA deja la fase piloto y queda oficialmente activo para las 4 visitas completas (10 formularios y exportación PDF/Drive).",
+        "Nueva sección «Base de datos (Experimental)» en Menú (⋯) y Ajustes: carga directamente el archivo Excel de OneDrive de forma 100% local y privada en el navegador.",
+        "Vista unificada por expediente (CRM / CRB vinculado): muestra primero el resumen de visitas (Control UCR con colores) e IMC/Estado Nutricional, seguido de todos los cuestionarios y mediciones de esa misma persona, además del explorador de hojas."
+      ]
+    },
     {
       "version": "4.7",
       "date": "4 dic 2026",

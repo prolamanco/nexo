@@ -1371,7 +1371,7 @@ $("#vDra").after(vf);
 const menuHTML = () => {
   const pm = getPdfMode();
   const vForms = fv != null ? FORMS.filter(f => f.visit === fv) : [];
-  return `<div class="card hero"><h2>Formularios</h2><p>Elige la visita y llena cualquiera de los 10 formularios oficiales UCR-INISA con PDF y guardado en Google Drive.</p></div>
+  return `<div class="card hero"><h2>Formularios <span class="tag lime" style="font-size:11px;vertical-align:middle">Oficial</span></h2><p>Elige la visita y llena cualquiera de los 10 formularios oficiales UCR-INISA con PDF y guardado en Google Drive.</p></div>
 <div class="card"><b>1. Elige la visita</b><div class="vpick">${G.map((g, i) => `<button type="button" class="ghost${fv===i?" on":""}" data-v="${i}">${esc(g[0])}</button>`).join("")}</div></div>
 ${fv != null ? `<div class="card"><b>2. Elige el formulario (${esc(G[fv][0])})</b>
   ${fv === 0 ? `<div style="margin-top:10px"><span class="mu s">Diseño del PDF para Cuestionario No. 1:</span><div class="vpick" style="margin-top:6px"><button type="button" class="ghost${pm==="custom"?" on":""}" data-pdfmode="custom">Corregido (Nuevo)</button><button type="button" class="ghost${pm==="template"?" on":""}" data-pdfmode="template">Machote original (2023)</button></div></div>` : ""}
@@ -1460,7 +1460,7 @@ vf.oninput = onC; vf.onchange = onC;
 window.openDraForms = () => {
   if(window.closeDraDial) closeDraDial();
   if(window.closeSet) closeSet();
-  ["#vDra","#vAlertas","#vHist","#vAvance","#vCalDra"].forEach(s => { const el = $(s); if(el) el.hidden = true; });
+  ["#vDra","#vAlertas","#vHist","#vAvance","#vCalDra","#vDb"].forEach(s => { const el = $(s); if(el) el.hidden = true; });
   document.querySelectorAll("[data-dratab]").forEach(b => b.classList.remove("on"));
   if($("#fabDra")) $("#fabDra").classList.add("on");
   vf.hidden = false; menu();

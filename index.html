@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="icon" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="styles.css?v=4.7">
+<link rel="stylesheet" href="styles.css?v=4.8">
 <script src="https://telegram.org/js/telegram-web-app.js" async></script>
 </head>
 <body>
@@ -87,6 +87,7 @@
     <div id="menu" hidden>
       <button class="mi" id="bThemes"><span data-ic="palette"></span>Temas</button>
       <a class="mi" id="bSheet" href="#" target="_blank" rel="noopener" hidden><span data-ic="sheet"></span>Ver Excel en Drive</a>
+      <button type="button" class="mi" id="bOpenDb" hidden><span data-ic="sheet"></span>Base de datos <span class="tag co" style="font-size:10px;padding:1px 6px;margin-left:auto">Exp</span></button>
       <button class="mi" id="bCfg" hidden><span data-ic="sliders"></span>Ajustes de avisos</button>
       <button class="mi" id="bInst" hidden><span data-ic="down"></span>Instalar app</button>
       <button class="mi" id="bSwitch"><span data-ic="swap"></span>Cambiar vista</button>
@@ -444,7 +445,7 @@
   </button>
   <button type="button" class="nx-dial-item" id="btnDraOptForm" role="menuitem">
     <span class="nx-dial-tx">
-      <b>Llenar formulario <span class="tag co" style="margin-left:4px;font-size:10px;padding:2px 7px;vertical-align:middle">4 visitas</span></b>
+      <b>Llenar formulario <span class="tag lime" style="margin-left:4px;font-size:10px;padding:2px 7px;vertical-align:middle">Oficial · 4 visitas</span></b>
       <small>10 formularios oficiales INISA · PDF o Google Drive</small>
     </span>
     <span class="nx-dial-ico is-form" aria-hidden="true">
@@ -459,8 +460,9 @@
 <div id="nxPickerMenu" class="nx-picker-menu" hidden></div>
 <div id="printArea"></div>
 <script src="lib/pdf-lib.min.js"></script>
-<script src="app.js?v=4.7"></script>
-<script src="forms.js?v=4.7"></script>
-<script src="settings.js?v=4.7"></script>
+<script src="app.js?v=4.8"></script>
+<script src="forms.js?v=4.8"></script>
+<script src="database.js?v=4.8"></script>
+<script src="settings.js?v=4.8"></script>
 </body>
 </html>

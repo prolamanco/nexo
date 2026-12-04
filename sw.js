@@ -1,10 +1,11 @@
-const CACHE_NAME = "nexo-cache-v4.7";
+const CACHE_NAME = "nexo-cache-v4.8";
 const CORE_ASSETS = [
   "./",
   "./index.html",
   "./styles.css",
   "./app.js",
   "./forms.js",
+  "./database.js",
   "./settings.js",
   "./lib/pdf-lib.min.js",
   "./machotes/cuestionario1.pdf",
